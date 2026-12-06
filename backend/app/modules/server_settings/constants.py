@@ -120,6 +120,13 @@ class TileMapsTemplateFields(TypedDict):
     requires_api_key_backend: bool
 
 
+class MaptilerStyleFields(TypedDict):
+    """The fields of a built-in MapTiler style, keyed by its style id in ``MAPTILER_STYLES``."""
+
+    name: str
+    map_background_color: str
+
+
 TILE_MAPS_TEMPLATES: dict[str, TileMapsTemplateFields] = {
     "openstreetmap": {
         "name": "OpenStreetMap",
@@ -180,16 +187,60 @@ TILE_MAPS_TEMPLATES: dict[str, TileMapsTemplateFields] = {
     },
 }
 
+#: The built-in MapTiler raster style used for thumbnails when the selected style is a custom map.
+#: MapTiler refuses raster/static rendering of a custom style on its free plan, so a built-in one
+#: stands in there; the administrator can pick another built-in style instead.
+DEFAULT_MAPTILER_THUMBNAIL_STYLE = "streets-v2"
+
+#: MapTiler API origin. The server proxies every style, tile, font and sprite request through it, so
+#: the API key never reaches the browser.
+MAPTILER_API_ORIGIN = "https://api.maptiler.com"
+
+#: MapTiler built-in vector styles offered in the server settings. The names are the ones MapTiler
+#: publishes; the background colour is what the map shows while tiles load.
+MAPTILER_STYLES: dict[str, "MaptilerStyleFields"] = {
+    "streets-v2": {"name": "Streets", "map_background_color": "#f5f5f5"},
+    "basic-v2": {"name": "Basic", "map_background_color": "#f5f5f6"},
+    "bright-v2": {"name": "Bright", "map_background_color": "#ffffff"},
+    "openstreetmap": {"name": "OpenStreetMap", "map_background_color": "#f2efe9"},
+    "outdoor-v2": {"name": "Outdoor", "map_background_color": "#e0e0e0"},
+    "topo-v2": {"name": "Topo", "map_background_color": "#f0e9dc"},
+    "winter-v2": {"name": "Winter", "map_background_color": "#eef3f7"},
+    "hybrid": {"name": "Satellite Hybrid", "map_background_color": "#1a1a1a"},
+    "streets-dark": {"name": "Streets Dark", "map_background_color": "#2a2a2a"},
+    "toner-v2": {"name": "Toner", "map_background_color": "#f5f5f0"},
+    "dataviz": {"name": "Dataviz", "map_background_color": "#ffffff"},
+}
+
 #: Settings that change what a map renders, so a change to one regenerates the thumbnails.
-MAP_FIELDS = frozenset({"tileserver_url", "tileserver_api_key", "map_background_color"})
+MAP_FIELDS = frozenset(
+    {
+        "map_provider",
+        "tileserver_url",
+        "tileserver_api_key",
+        "maptiler_api_key",
+        "maptiler_style_id",
+        "maptiler_thumbnail_style_id",
+        "map_background_color",
+    }
+)
+
+#: The MapTiler fields whose change needs the style fetched from MapTiler to cache its name.
+MAPTILER_REMOTE_FIELDS = frozenset({"map_provider", "maptiler_api_key", "maptiler_style_id"})
 
 API_KEY_FIELD = "tileserver_api_key"
 API_KEY_LABEL = "tile API key"
+MAPTILER_API_KEY_FIELD = "maptiler_api_key"
+MAPTILER_API_KEY_LABEL = "MapTiler API key"
 GEOCODING_API_KEY_FIELD = "geocoding_api_key"
 GEOCODING_API_KEY_LABEL = "geocoding API key"
 
 #: Write-only secret field name to what it is called in messages.
-SECRET_FIELDS = {API_KEY_FIELD: API_KEY_LABEL, GEOCODING_API_KEY_FIELD: GEOCODING_API_KEY_LABEL}
+SECRET_FIELDS = {
+    API_KEY_FIELD: API_KEY_LABEL,
+    MAPTILER_API_KEY_FIELD: MAPTILER_API_KEY_LABEL,
+    GEOCODING_API_KEY_FIELD: GEOCODING_API_KEY_LABEL,
+}
 GEOCODING_FIELDS = frozenset(GEOCODING_ENV_VARS)
 
 MAIL_CREDENTIAL_FIELD = "password"

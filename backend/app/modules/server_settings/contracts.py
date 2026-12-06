@@ -10,21 +10,37 @@ from datetime import timedelta
 from enum import StrEnum
 
 
+class MapProvider(StrEnum):
+    """Where the browser and the thumbnail renderer get their maps from.
+
+    Attributes:
+        TILESERVER: A raster tile URL template configured by the administrator.
+        MAPTILER: MapTiler vector styles, proxied through the server.
+    """
+
+    TILESERVER = "tileserver"
+    MAPTILER = "maptiler"
+
+
 @dataclass(frozen=True)
 class TileServerSettings:
     """The configured map-tile source, ready to render with.
 
     Attributes:
-        tile_url: Tile URL template, or None when unconfigured.
+        tile_url: Raster tile URL template, or None when unconfigured. MapTiler is
+            reduced to the built-in raster style the thumbnails can render.
         background_color: Map canvas background colour, or None when unconfigured.
         api_key: Tile-provider API key, **decrypted**. Decryption happens inside
             the owning module so a consumer never handles the ciphertext or the
             key material.
+        api_key_query_parameter: Query parameter the provider expects the key in.
+            Stadia uses an authorization header instead and is detected from the URL.
     """
 
     tile_url: str | None = None
     background_color: str | None = None
     api_key: str | None = None
+    api_key_query_parameter: str = "api_key"
 
 
 @dataclass(frozen=True)

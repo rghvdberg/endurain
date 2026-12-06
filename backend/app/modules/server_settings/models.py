@@ -34,6 +34,11 @@ class ServerSettings(Base):
         tileserver_regenerate_thumbnails_on_change: Regenerate
             thumbnails when tile server settings change.
         map_background_color: Map background hex color.
+        map_provider: Which map provider renders in the browser (tileserver, maptiler).
+        maptiler_api_key: API key for MapTiler (encrypted).
+        maptiler_style_id: MapTiler style id, built-in or a custom map.
+        maptiler_style_name: Cached name MapTiler reports for the style.
+        maptiler_thumbnail_style_id: Built-in style the thumbnails render with (NULL - automatic).
         password_length_regular_users: Min password length
             for regular users.
         password_length_admin_users: Min password length for
@@ -155,6 +160,37 @@ class ServerSettings(Base):
         default="#dddddd",
         nullable=False,
         comment="Background color for the map (hex format)",
+    )
+    map_provider: Mapped[str] = mapped_column(
+        String(20),
+        default="tileserver",
+        server_default="tileserver",
+        nullable=False,
+        comment="Map provider (tileserver, maptiler)",
+    )
+    maptiler_api_key: Mapped[str | None] = mapped_column(
+        String(length=512),
+        default=None,
+        nullable=True,
+        comment="API key encrypted for MapTiler",
+    )
+    maptiler_style_id: Mapped[str | None] = mapped_column(
+        String(length=128),
+        default=None,
+        nullable=True,
+        comment="MapTiler style id (a built-in style or the id of a custom map)",
+    )
+    maptiler_style_name: Mapped[str | None] = mapped_column(
+        String(length=128),
+        default=None,
+        nullable=True,
+        comment="Name MapTiler reports for the configured style (cached)",
+    )
+    maptiler_thumbnail_style_id: Mapped[str | None] = mapped_column(
+        String(length=128),
+        default=None,
+        nullable=True,
+        comment="Built-in MapTiler style the activity thumbnails render with (NULL - automatic)",
     )
     password_length_regular_users: Mapped[int] = mapped_column(
         default=15,
@@ -288,6 +324,7 @@ class ServerSettings(Base):
         CheckConstraint("geocoding_rate_limit BETWEEN 0 AND 100", name="geocoding_rate_limit_check"),
         CheckConstraint("geocoding_service IN ('nominatim', 'photon', 'geocode')", name="geocoding_service_check"),
         CheckConstraint("require_mfa IN ('off', 'administrators', 'everyone')", name="require_mfa_check"),
+        CheckConstraint("map_provider IN ('tileserver', 'maptiler')", name="map_provider_check"),
     )
 
 

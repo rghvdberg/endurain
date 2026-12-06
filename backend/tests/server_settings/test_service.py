@@ -58,10 +58,15 @@ def _stored(**overrides) -> server_settings_schema.ServerSettingsRead:
         tileserver_url="https://tiles.example.com/{z}/{x}/{y}.png",
         tileserver_attribution="Test",
         map_background_color="#dddddd",
+        map_provider="tileserver",
         tileserver_regenerate_thumbnails_on_change=False,
         password_length_regular_users=8,
         password_length_admin_users=12,
         tileserver_api_key="enc-old",
+        maptiler_api_key=None,
+        maptiler_style_id=None,
+        maptiler_style_name=None,
+        maptiler_thumbnail_style_id=None,
         geocoding_service="nominatim",
         geocoding_host=None,
         geocoding_use_https=True,
@@ -81,7 +86,7 @@ def _stored(**overrides) -> server_settings_schema.ServerSettingsRead:
 
 def _full_edit(stored: server_settings_schema.ServerSettingsRead, **overrides):
     """The whole record, the way the frontend sends it on every save (key in plain text)."""
-    body = stored.model_dump(exclude={"id", "login_photo_set", "version"})
+    body = stored.model_dump(exclude={"id", "login_photo_set", "version", "maptiler_style_name"})
     body["tileserver_api_key"] = "plain-old"
     body.update(overrides)
     return server_settings_schema.ServerSettingsEdit(**body)
@@ -1660,6 +1665,9 @@ class TestGetServerSettingsForPublic:
             tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             tileserver_attribution="Test",
             map_background_color="#dddddd",
+            map_provider="tileserver",
+            maptiler_style_id=None,
+            maptiler_thumbnail_style_id=None,
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,

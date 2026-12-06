@@ -92,6 +92,9 @@ def get_server_settings(db: Session, *, for_update: bool = False) -> server_sett
 def edit_server_settings(
     server_settings: server_settings_schema.ServerSettingsEdit,
     db: Session,
+    *,
+    maptiler_style_name: str | None = None,
+    update_maptiler_style_name: bool = False,
 ) -> server_settings_schema.ServerSettingsRead:
     """Stage an update of the server settings.
 
@@ -99,6 +102,11 @@ def edit_server_settings(
         server_settings: The fields to apply; only the ones that were set are written.
             A tile API key must already be encrypted.
         db: Database session.
+        maptiler_style_name: The name MapTiler reports for the style being saved, when the
+            service fetched it.
+        update_maptiler_style_name: Write ``maptiler_style_name`` even when it is None, so a
+            selection that no longer has a name does not keep a stale one. The field is
+            server-owned and is not part of the request body.
 
     Returns:
         The updated settings as stored.
@@ -108,6 +116,10 @@ def edit_server_settings(
     """
     row = _lock_singleton(server_settings_models.ServerSettings, "Server", db)
     _apply(row, server_settings, db)
+    if update_maptiler_style_name:
+        row.maptiler_style_name = maptiler_style_name
+        db.flush()
+        db.refresh(row)
     return server_settings_serializers.to_server_settings_read(row)
 
 

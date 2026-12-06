@@ -37,6 +37,7 @@ def _settings_row(**overrides):
         tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         tileserver_attribution="Test",
         map_background_color="#dddddd",
+        map_provider="tileserver",
         tileserver_regenerate_thumbnails_on_change=False,
         password_length_regular_users=8,
         password_length_admin_users=12,
@@ -52,6 +53,10 @@ def _settings_row(**overrides):
         api_key_max_lifetime_days=365,
         read_notification_retention_days=90,
         tileserver_api_key=None,
+        maptiler_api_key=None,
+        maptiler_style_id=None,
+        maptiler_style_name=None,
+        maptiler_thumbnail_style_id=None,
         geocoding_api_key=None,
     )
     values.update(overrides)
@@ -88,6 +93,9 @@ def _edit(**overrides):
         tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         tileserver_attribution="Test",
         map_background_color="#dddddd",
+        map_provider="tileserver",
+        maptiler_style_id=None,
+        maptiler_thumbnail_style_id=None,
         tileserver_regenerate_thumbnails_on_change=False,
         password_length_regular_users=8,
         password_length_admin_users=12,

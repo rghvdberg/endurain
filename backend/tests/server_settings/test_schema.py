@@ -61,6 +61,7 @@ class TestServerSettingsBase:
                 '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             ),
             map_background_color="#dddddd",
+            map_provider="tileserver",
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -85,6 +86,7 @@ class TestServerSettingsBase:
                 tileserver_url="tiles.example.com/{z}/{x}/{y}.png",
                 tileserver_attribution="Test",
                 map_background_color="#dddddd",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -107,6 +109,7 @@ class TestServerSettingsBase:
                 tileserver_url="http://tiles.example.com/{z}/{x}/{y}.png",
                 tileserver_attribution="Test",
                 map_background_color="#dddddd",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -128,6 +131,7 @@ class TestServerSettingsBase:
             tileserver_url="http://localhost:8080/{z}/{x}/{y}.png",
             tileserver_attribution="Test",
             map_background_color="#dddddd",
+            map_provider="tileserver",
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -149,6 +153,7 @@ class TestServerSettingsBase:
             tileserver_url="https://{s}.tiles.example.com/{z}/{x}/{y}.png",
             tileserver_attribution="Test",
             map_background_color="#dddddd",
+            map_provider="tileserver",
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -171,6 +176,7 @@ class TestServerSettingsBase:
                 tileserver_url="https://tiles.example.com/test.png",
                 tileserver_attribution="Test",
                 map_background_color="#dddddd",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -193,6 +199,7 @@ class TestServerSettingsBase:
                 tileserver_url="javascript:alert(1)/{z}/{x}/{y}",
                 tileserver_attribution="Test",
                 map_background_color="#dddddd",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -216,6 +223,7 @@ class TestServerSettingsBase:
                 tileserver_url="https://example.com/data:image/{z}/{x}/{y}",
                 tileserver_attribution="Test",
                 map_background_color="#dddddd",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -237,6 +245,7 @@ class TestServerSettingsBase:
             tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             tileserver_attribution="Test",
             map_background_color="#FF0000",
+            map_provider="tileserver",
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -259,6 +268,7 @@ class TestServerSettingsBase:
                 tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                 tileserver_attribution="Test",
                 map_background_color="red",
+                map_provider="tileserver",
                 tileserver_regenerate_thumbnails_on_change=False,
                 password_length_regular_users=8,
                 password_length_admin_users=12,
@@ -280,6 +290,7 @@ class TestServerSettingsBase:
             tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             tileserver_attribution='&copy; <a href="https://example.com">Example</a>',
             map_background_color="#dddddd",
+            map_provider="tileserver",
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -311,6 +322,9 @@ class TestServerSettingsEdit:
             tileserver_url="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             tileserver_attribution="Test",
             map_background_color="#dddddd",
+            map_provider="tileserver",
+            maptiler_style_id=None,
+            maptiler_thumbnail_style_id=None,
             tileserver_regenerate_thumbnails_on_change=False,
             password_length_regular_users=8,
             password_length_admin_users=12,
@@ -353,6 +367,61 @@ class TestServerSettingsEdit:
         """A plain key over 256 characters would not fit once encrypted."""
         with pytest.raises(ValidationError):
             server_settings_schema.ServerSettingsEdit(**self._values(tileserver_api_key="k" * 257))
+
+    @pytest.mark.parametrize(
+        "submitted,expected",
+        [
+            ("streets-v2", "streets-v2"),
+            ("01968c80-938c-7f0f-ade6-77c65847d15e", "01968c80-938c-7f0f-ade6-77c65847d15e"),
+            ("  outdoor-v2  ", "outdoor-v2"),
+            (
+                "https://api.maptiler.com/maps/my-map/style.json?key=secret",
+                "my-map",
+            ),
+            ("https://www.api.maptiler.com/maps/my-map/style.json", "my-map"),
+            ("", None),
+            (None, None),
+        ],
+    )
+    def test_maptiler_style_id_accepts_ids_and_style_urls(self, submitted, expected):
+        """An administrator can paste a style id or the URL the dashboard shows."""
+        settings = server_settings_schema.ServerSettingsEdit(
+            **self._values(map_provider="maptiler", maptiler_style_id=submitted)
+        )
+
+        assert settings.maptiler_style_id == expected
+
+    @pytest.mark.parametrize(
+        "submitted",
+        [
+            "has spaces",
+            "../style",
+            "https://example.com/maps/my-map/style.json",
+            "https://api.maptiler.com/maps/my-map/",
+            "https://api.maptiler.com/maps//style.json",
+        ],
+    )
+    def test_maptiler_style_id_refuses_anything_else(self, submitted):
+        with pytest.raises(ValidationError, match=r"style id or a MapTiler style\.json URL"):
+            server_settings_schema.ServerSettingsEdit(
+                **self._values(map_provider="maptiler", maptiler_style_id=submitted)
+            )
+
+    @pytest.mark.parametrize("submitted", [None, "", "streets-v2", "outdoor-v2"])
+    def test_maptiler_thumbnail_style_accepts_a_builtin_or_automatic(self, submitted):
+        settings = server_settings_schema.ServerSettingsEdit(**self._values(maptiler_thumbnail_style_id=submitted))
+
+        assert settings.maptiler_thumbnail_style_id == (submitted or None)
+
+    @pytest.mark.parametrize("submitted", ["my-custom-map", "not a style", "https://example.com/style.json"])
+    def test_maptiler_thumbnail_style_refuses_a_custom_map(self, submitted):
+        """MapTiler cannot rasterise a custom style for the thumbnail renderer."""
+        with pytest.raises(ValidationError, match="built-in MapTiler style"):
+            server_settings_schema.ServerSettingsEdit(**self._values(maptiler_thumbnail_style_id=submitted))
+
+    def test_edit_maptiler_api_key_is_capped_like_the_tile_key(self):
+        with pytest.raises(ValidationError):
+            server_settings_schema.ServerSettingsEdit(**self._values(maptiler_api_key="k" * 257))
 
 
 class TestServerSettingsRead:

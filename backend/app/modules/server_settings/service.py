@@ -65,6 +65,7 @@ def _to_admin_read(
     return server_settings_schema.ServerSettingsAdminRead(
         **server_settings.model_dump(exclude=set(server_settings_constants.SECRET_FIELDS)),
         tileserver_api_key_set=bool(server_settings.tileserver_api_key),
+        maptiler_api_key_set=bool(server_settings.maptiler_api_key),
         geocoding_api_key_set=bool(server_settings.geocoding_api_key),
         env_managed=server_settings_env_managed(),
         step_up_fields=sorted(server_settings_constants.SECURITY_FIELDS),

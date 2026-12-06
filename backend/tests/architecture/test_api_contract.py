@@ -71,6 +71,7 @@ _PUT_OPTIONAL_FIELDS: dict[str, str] = {
     "PUT /profile/goals/{goal_id}: goal_duration": "cleared when omitted; a goal type uses one target",
     "PUT /profile/goals/{goal_id}: goal_elevation": "cleared when omitted; a goal type uses one target",
     "PUT /server-settings: geocoding_api_key": "write-only secret, kept when omitted",
+    "PUT /server-settings: maptiler_api_key": "write-only secret, kept when omitted",
     "PUT /server-settings: tileserver_api_key": "write-only secret, kept when omitted",
     "PUT /server-settings/email/settings: password": "write-only secret, kept when omitted",
 }

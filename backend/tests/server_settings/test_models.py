@@ -123,6 +123,7 @@ class TestServerSettingsModel:
             "api_key_max_lifetime_days_check",
             "read_notification_retention_days_check",
             "require_mfa_check",
+            "map_provider_check",
         }
 
 

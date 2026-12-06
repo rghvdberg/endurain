@@ -18,6 +18,7 @@ import core.geocoding as core_geocoding
 import core.mail as core_mail
 import core.sanitization as core_sanitization
 import modules.auth.schema as auth_schema
+import modules.server_settings.constants as server_settings_constants
 import modules.server_settings.contracts as server_settings_contracts
 
 
@@ -67,6 +68,7 @@ class ServerSettingsBase(BaseModel):
         tileserver_url (StrictStr): URL template for map tile server with coordinate placeholders.
         tileserver_attribution (StrictStr): Attribution string for map tile server.
         map_background_color (StrictStr): Hex color code for map background (#RRGGBB format).
+        map_provider (MapProvider): Which provider renders the map (tileserver, maptiler).
         password_length_regular_users (StrictInt): Minimum password length for regular users (8-128).
         password_length_admin_users (StrictInt): Minimum password length for admin users (8-128).
 
@@ -121,6 +123,7 @@ class ServerSettingsBase(BaseModel):
         pattern=r"^#[0-9A-Fa-f]{6}$",
         description=("Background color for the map (hex format)"),
     )
+    map_provider: server_settings_contracts.MapProvider = Field(..., description="Map provider (tileserver, maptiler)")
     tileserver_regenerate_thumbnails_on_change: StrictBool = Field(
         ...,
         description=("Delete and regenerate all activity thumbnails when tile server settings change"),
@@ -205,6 +208,94 @@ class ServerSettingsBase(BaseModel):
             Sanitized string with only safe HTML.
         """
         return core_sanitization.sanitize_attribution(value) or ""
+
+
+#: A MapTiler map id: the built-in style ids and custom map ids are letters, digits, dashes and underscores.
+_MAPTILER_STYLE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+#: A full MapTiler style URL, accepted so an administrator can paste what the MapTiler dashboard shows.
+_MAPTILER_STYLE_URL_PATTERN = re.compile(
+    r"^https?://(?:www\.)?api\.maptiler\.com/maps/([A-Za-z0-9][A-Za-z0-9_-]{0,127})/style\.json(?:[?#].*)?$",
+    re.IGNORECASE,
+)
+
+
+def normalise_maptiler_style_id(value: str | None) -> str | None:
+    """Reduce a MapTiler style id or style URL to the id the server stores.
+
+    Args:
+        value: A built-in style id, a custom map id, or a full MapTiler ``style.json`` URL.
+
+    Returns:
+        The style id, or None when the value is blank.
+
+    Raises:
+        ValueError: If the value is neither a map id nor a MapTiler style URL.
+    """
+    value = (value or "").strip()
+    if not value:
+        return None
+    match = _MAPTILER_STYLE_URL_PATTERN.fullmatch(value)
+    if match:
+        return match.group(1)
+    if _MAPTILER_STYLE_ID_PATTERN.fullmatch(value):
+        return value
+    raise ValueError("MapTiler style must be a style id or a MapTiler style.json URL")
+
+
+class ServerSettingsMapTiler(BaseModel):
+    """The MapTiler fields, kept off the public settings model.
+
+    Attributes:
+        maptiler_style_id: Built-in style id or the id of a custom map.
+        maptiler_thumbnail_style_id: Built-in style the activity thumbnails render with; None picks
+            the selected style when it is built-in, otherwise ``streets-v2``.
+    """
+
+    maptiler_style_id: StrictStr | None = Field(
+        ...,
+        max_length=512,
+        description="MapTiler style id or style.json URL (null - MapTiler disabled)",
+    )
+    maptiler_thumbnail_style_id: StrictStr | None = Field(
+        ...,
+        max_length=128,
+        description="Built-in MapTiler style for thumbnails (null - automatic)",
+    )
+
+    @field_validator("maptiler_style_id", mode="after")
+    @classmethod
+    def validate_maptiler_style_id(cls, value: str | None) -> str | None:
+        """Normalise the style id or URL to the id MapTiler serves.
+
+        Args:
+            value: The submitted style id or URL.
+
+        Returns:
+            The style id, or None when blank.
+
+        Raises:
+            ValueError: If the value is neither a style id nor a MapTiler style URL.
+        """
+        return normalise_maptiler_style_id(value)
+
+    @field_validator("maptiler_thumbnail_style_id", mode="after")
+    @classmethod
+    def validate_maptiler_thumbnail_style_id(cls, value: str | None) -> str | None:
+        """Refuse a thumbnail style MapTiler does not provide as a built-in raster style.
+
+        Args:
+            value: The submitted built-in style id.
+
+        Returns:
+            The style id, or None for automatic.
+
+        Raises:
+            ValueError: If the style id is not one of the built-in styles.
+        """
+        value = (value or "").strip() or None
+        if value is not None and value not in server_settings_constants.MAPTILER_STYLES:
+            raise ValueError("Thumbnail style must be a built-in MapTiler style")
+        return value
 
 
 #: Bare ``host[:port]`` authority: a hostname, IPv4 address or bracketed IPv6 literal, no scheme or path.
@@ -337,19 +428,24 @@ class ServerSettingsRetention(BaseModel):
 
 
 class ServerSettingsEdit(
-    ServerSettingsBase, ServerSettingsGeocoding, ServerSettingsSessionPolicy, ServerSettingsRetention
+    ServerSettingsBase,
+    ServerSettingsMapTiler,
+    ServerSettingsGeocoding,
+    ServerSettingsSessionPolicy,
+    ServerSettingsRetention,
 ):
     """Request body for editing the server settings.
 
-    A full replacement: every setting except the tile API key is required. The row
-    id and the login-photo flag are not here: the id is fixed (singleton) and the
-    flag is set only by the login-photo upload and delete routes, so a stale form
-    can never reset it.
+    A full replacement: every setting except the write-only API keys is required. The row
+    id and the login-photo flag are not here: the id is fixed (singleton) and the flag is
+    set only by the login-photo upload and delete routes, so a stale form can never reset it.
 
     Attributes:
         tileserver_api_key: Plain-text API key for the tile server; stored encrypted
             and never returned. Omit it to keep the stored key; send null or an
             empty string to remove it.
+        maptiler_api_key: Plain-text API key for MapTiler; same write-only semantics
+            as ``tileserver_api_key``.
         signup_sso_enabled: Allow identity providers to create accounts at first sign-in
             (true - yes, false - no).
         signup_require_admin_approval: Require admin approval for new sign-ups
@@ -368,6 +464,11 @@ class ServerSettingsEdit(
         default=None,
         max_length=256,
         description="API key for the tile server (write-only); omit to keep, null or empty to remove",
+    )
+    maptiler_api_key: StrictStr | None = Field(
+        default=None,
+        max_length=256,
+        description="API key for MapTiler (write-only); omit to keep, null or empty to remove",
     )
     geocoding_api_key: StrictStr | None = Field(
         default=None,
@@ -466,6 +567,16 @@ class ServerSettingsRead(ServerSettingsEdit):
         max_length=512,
         description="API key for the tile server",
     )
+    maptiler_api_key: StrictStr | None = Field(
+        default=None,
+        max_length=512,
+        description="API key for MapTiler",
+    )
+    maptiler_style_name: StrictStr | None = Field(
+        default=None,
+        max_length=128,
+        description="Name MapTiler reports for the configured style",
+    )
     geocoding_api_key: StrictStr | None = Field(
         default=None,
         max_length=512,
@@ -477,7 +588,11 @@ class ServerSettingsRead(ServerSettingsEdit):
 
 
 class ServerSettingsAdminRead(
-    ServerSettingsBase, ServerSettingsGeocoding, ServerSettingsSessionPolicy, ServerSettingsRetention
+    ServerSettingsBase,
+    ServerSettingsMapTiler,
+    ServerSettingsGeocoding,
+    ServerSettingsSessionPolicy,
+    ServerSettingsRetention,
 ):
     """Complete server settings response for admins; API keys are never returned.
 
@@ -503,6 +618,12 @@ class ServerSettingsAdminRead(
     version: StrictInt = Field(..., ge=1, description="Optimistic-concurrency counter")
     tileserver_api_key_set: StrictBool = Field(
         ..., description="Is a tile server API key stored (true - yes, false - no)"
+    )
+    maptiler_api_key_set: StrictBool = Field(..., description="Is a MapTiler API key stored (true - yes, false - no)")
+    maptiler_style_name: StrictStr | None = Field(
+        default=None,
+        max_length=128,
+        description="Name MapTiler reports for the configured style (read-only)",
     )
     geocoding_api_key_set: StrictBool = Field(..., description="Is a geocoding API key stored (true - yes, false - no)")
     env_managed: dict[str, str] = Field(
@@ -621,6 +742,30 @@ class TileMapsTemplate(BaseModel):
     requires_api_key_backend: StrictBool = Field(
         ...,
         description=("Indicates if an API key is required on the backend to use the tile map"),
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        extra="forbid",
+    )
+
+
+class MaptilerStyleTemplate(BaseModel):
+    """A built-in MapTiler vector style offered in the maps settings.
+
+    Attributes:
+        style_id: MapTiler style id (for example ``streets-v2``).
+        name: Human-readable name of the style.
+        map_background_color: Background colour the style shows while tiles load.
+    """
+
+    style_id: StrictStr = Field(..., min_length=1, description="MapTiler style id")
+    name: StrictStr = Field(..., min_length=1, description="Human-readable name of the style")
+    map_background_color: StrictStr = Field(
+        ...,
+        max_length=7,
+        pattern=r"^#[0-9A-Fa-f]{6}$",
+        description="Hex colour shown while the style's tiles load",
     )
 
     model_config = ConfigDict(
