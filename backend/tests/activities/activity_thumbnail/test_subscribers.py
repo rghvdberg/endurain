@@ -79,7 +79,7 @@ class TestOnActivityCreatedGenerateThumbnail:
         mock_runtime.get_active_platform.return_value.storage = storage
         waypoints = [{"lat": 1.0, "lon": 2.0}, {"lat": 1.1, "lon": 2.1}]
         mock_streams.get_stream_for_derivation.return_value = MagicMock(stream_waypoints=waypoints)
-        mock_resolve.return_value = ("u", "#fff", None)
+        mock_resolve.return_value = ("u", "#fff", None, "api_key")
 
         on_activity_created_generate_thumbnail(self._event({"activity_id": str(ID5), "user_id": str(uuid.UUID(int=9))}))
 

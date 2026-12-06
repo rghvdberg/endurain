@@ -156,6 +156,32 @@ class TestBlobUrl:
 
         assert url == "/api/v1/things/1/blob?t=tok"
 
+    @patch("core.signing.core_config")
+    def test_local_storage_appends_a_cache_buster(self, mock_config):
+        import core.signing as core_signing
+
+        mock_config.settings.resolved_storage_uri = "local://data"
+        mock_config.ROOT_PATH = "/api/v1"
+
+        url = core_signing.blob_url("area", "k.webp", local_path="/things/1/blob", token="tok", cache_buster="7")
+
+        assert url == "/api/v1/things/1/blob?t=tok&v=7"
+
+    @patch("core.signing.platform_runtime")
+    @patch("core.signing.core_config")
+    def test_object_storage_ignores_the_cache_buster(self, mock_config, mock_runtime):
+        """A presigned URL is signed over its query string, so nothing may be appended."""
+        import core.signing as core_signing
+
+        mock_config.settings.resolved_storage_uri = "s3://bucket"
+        storage = MagicMock()
+        storage.url.return_value = "https://cdn/area/k.webp?X-Amz-Signature=s"
+        mock_runtime.get_active_platform.return_value.storage = storage
+
+        url = core_signing.blob_url("area", "k.webp", local_path="/things/1/blob", token="tok", cache_buster="7")
+
+        assert url == "https://cdn/area/k.webp?X-Amz-Signature=s"
+
     @patch("core.signing.platform_runtime")
     @patch("core.signing.core_config")
     def test_object_storage_uses_its_presigned_url(self, mock_config, mock_runtime):

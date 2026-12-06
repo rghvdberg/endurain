@@ -78,7 +78,7 @@ def verify_thumbnail_token(activity_id: uuid.UUID, token: str) -> bool:
     return _SIGNER.verify(str(activity_id), token)
 
 
-def thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None:
+def thumbnail_url(key: str | None, activity_id: uuid.UUID, cache_buster: str | None = None) -> str | None:
     """Resolve a stored thumbnail to a signed, ``<img>``-compatible URL.
 
     Local disk is served by the token-gated thumbnail route instead of a public
@@ -90,6 +90,9 @@ def thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None:
     Args:
         key: The stored storage key, or ``None``.
         activity_id: The owning activity's id, bound into the signed token.
+        cache_buster: A value that changes when the thumbnail does (the activity's
+            update time, which a regeneration bumps), so a browser that holds the
+            previous image under the same token requests the new one.
 
     Returns:
         A servable URL, or ``None`` when ``key`` is falsy.
@@ -101,4 +104,5 @@ def thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None:
         key,
         local_path=f"/activities/{activity_id}/thumbnail",
         token=sign_thumbnail_token(activity_id),
+        cache_buster=cache_buster,
     )

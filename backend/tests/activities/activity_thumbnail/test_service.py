@@ -49,7 +49,12 @@ class TestResolveTileSettings:
             api_key="plain",
         )
 
-        assert resolve_tile_settings(MagicMock()) == ("https://tiles/{z}/{x}/{y}.png", "#abc", "plain")
+        assert resolve_tile_settings(MagicMock()) == (
+            "https://tiles/{z}/{x}/{y}.png",
+            "#abc",
+            "plain",
+            "api_key",
+        )
 
     @patch("modules.activities.activity_thumbnail.service.server_settings_integration")
     def test_defaults_without_settings(self, mock_settings):
@@ -60,11 +65,12 @@ class TestResolveTileSettings:
 
         mock_settings.get_tile_server_settings.return_value = server_settings_contracts.TileServerSettings()
 
-        url, background_color, api_key = resolve_tile_settings(MagicMock())
+        url, background_color, api_key, api_key_query_parameter = resolve_tile_settings(MagicMock())
 
         assert url == server_settings_constants.DEFAULT_TILE_URL
         assert background_color == render.DEFAULT_BG_COLOR
         assert api_key is None
+        assert api_key_query_parameter == "api_key"
 
 
 class TestGenerateAndStoreThumbnail:
@@ -137,14 +143,21 @@ class TestGenerateThumbnailForActivity:
 
         track = [{"lat": 1.0, "lon": 2.0}, {"lat": 1.1, "lon": 2.1}]
         mock_streams.get_stream_for_derivation.return_value = MagicMock(stream_waypoints=track)
-        mock_settings.return_value = ("https://tiles/{z}", "#fff", None)
+        mock_settings.return_value = ("https://tiles/{z}", "#fff", None, "api_key")
         mock_generate.return_value = "key"
         storage, db = MagicMock(), MagicMock()
 
         assert service.generate_thumbnail_for_activity(ID5, 2, storage, db) == "key"
 
         mock_generate.assert_called_once_with(
-            ID5, track, storage, db, tile_url="https://tiles/{z}", background_color="#fff", api_key=None
+            ID5,
+            track,
+            storage,
+            db,
+            tile_url="https://tiles/{z}",
+            background_color="#fff",
+            api_key=None,
+            api_key_query_parameter="api_key",
         )
 
     @patch("modules.activities.activity_thumbnail.service.generate_and_store_thumbnail")
@@ -358,7 +371,7 @@ class TestGenerateMissingThumbnails:
 
         act = MagicMock(id=ID1)
         mock_activities.list_activities_without_thumbnail.side_effect = _pages([act])
-        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None)
+        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None, "api_key")
         mock_generate.return_value = f"{ID1}.webp"
 
         mock_streams_service.get_gps_waypoints_for_activities.return_value = {
@@ -395,7 +408,7 @@ class TestGenerateMissingThumbnails:
         act1 = MagicMock(id=ID1)
         act2 = MagicMock(id=ID2)
         mock_activities.list_activities_without_thumbnail.side_effect = _pages([act1, act2])
-        mock_resolve.return_value = ("url", "#fff", None)
+        mock_resolve.return_value = ("url", "#fff", None, "api_key")
         mock_generate.return_value = f"{ID1}.webp"
 
         # Only activity 1 has a GPS stream; activity 2 is skipped.
@@ -435,7 +448,7 @@ class TestGenerateMissingThumbnails:
         first = [MagicMock(id=ID1), MagicMock(id=ID2)]
         second = [MagicMock(id=ID3)]
         mock_activities.list_activities_without_thumbnail.side_effect = _pages(first, second)
-        mock_resolve.return_value = ("url", "#fff", None)
+        mock_resolve.return_value = ("url", "#fff", None, "api_key")
         mock_generate.return_value = "x.webp"
         mock_streams_service.get_gps_waypoints_for_activities.return_value = {
             ID1: [{"lat": 1.0, "lon": 1.0}],
@@ -487,7 +500,7 @@ class TestBackfillFailureIsolation:
         mock_activities.list_activities_without_thumbnail.side_effect = _pages(
             [MagicMock(id=ID1), MagicMock(id=ID2), MagicMock(id=ID3), MagicMock(id=ID4)]
         )
-        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None)
+        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None, "api_key")
         waypoints = [{"lat": 38.0, "lon": -9.0}, {"lat": 38.1, "lon": -9.1}]
         mock_streams.get_gps_waypoints_for_activities.return_value = {ID1: waypoints, ID2: waypoints, ID3: waypoints}
         # 1 renders, 2 raises, 3 is skipped (None); 4 has no GPS stream at all.
@@ -523,7 +536,7 @@ class TestBackfillFailureIsolation:
         platform = self._platform()
         mock_activities.list_activities_with_thumbnail.return_value = []
         mock_activities.list_activities_without_thumbnail.side_effect = _pages([MagicMock(id=ID1), MagicMock(id=ID2)])
-        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None)
+        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None, "api_key")
         waypoints = [{"lat": 38.0, "lon": -9.0}, {"lat": 38.1, "lon": -9.1}]
         mock_streams.get_gps_waypoints_for_activities.return_value = {ID1: waypoints, ID2: waypoints}
         mock_generate.side_effect = [error, f"{ID2}.webp"]
@@ -547,7 +560,7 @@ class TestBackfillFailureIsolation:
         platform = self._platform()
         mock_activities.list_activities_with_thumbnail.return_value = []
         mock_activities.list_activities_without_thumbnail.side_effect = _pages([MagicMock(id=ID1), MagicMock(id=ID2)])
-        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None)
+        mock_resolve.return_value = ("https://tiles/{z}/{x}/{y}.png", "#fff", None, "api_key")
         waypoints = [{"lat": 38.0, "lon": -9.0}, {"lat": 38.1, "lon": -9.1}]
         mock_streams.get_gps_waypoints_for_activities.return_value = {ID1: waypoints, ID2: waypoints}
         mock_generate.side_effect = error

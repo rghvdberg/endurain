@@ -185,7 +185,7 @@ class CapabilitySigner:
         return verify_token(self.salt, value, token, max_age=self.max_age_seconds)
 
 
-def blob_url(area: str, key: str, *, local_path: str, token: str) -> str:
+def blob_url(area: str, key: str, *, local_path: str, token: str, cache_buster: str | None = None) -> str:
     """Return a servable URL for a stored blob, however it is stored.
 
     Object storage already issues presigned, expiring, ``<img>``-compatible URLs,
@@ -202,6 +202,11 @@ def blob_url(area: str, key: str, *, local_path: str, token: str) -> str:
         key: The stored storage key.
         local_path: Route path serving the blob, relative to the API root.
         token: The signed capability token for this blob.
+        cache_buster: A value that changes when the blob's content does, so a
+            browser holding the previous bytes under the same token requests the
+            new ones. Applies to the local route only: a presigned URL is signed
+            over its exact query string and carries its own expiry, so an extra
+            parameter would invalidate it.
 
     Returns:
         A servable URL.
@@ -211,7 +216,8 @@ def blob_url(area: str, key: str, *, local_path: str, token: str) -> str:
             return platform_runtime.get_active_platform().storage.url(area, key)
         except RuntimeError:
             pass
-    return f"{core_config.ROOT_PATH}{local_path}?t={token}"
+    version = f"&v={cache_buster}" if cache_buster else ""
+    return f"{core_config.ROOT_PATH}{local_path}?t={token}{version}"
 
 
 def blob_origin() -> str | None:

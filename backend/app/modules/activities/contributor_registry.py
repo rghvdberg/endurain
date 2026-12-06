@@ -153,7 +153,7 @@ def register_thumbnail_url_resolver(resolver: activities_contributors.ThumbnailU
     _thumbnail_url_resolver = resolver
 
 
-def resolve_thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None:
+def resolve_thumbnail_url(key: str | None, activity_id: uuid.UUID, cache_buster: str | None = None) -> str | None:
     """Return the servable URL for an activity's stored thumbnail key.
 
     The seam that keeps the root ``activity`` package from importing
@@ -166,6 +166,8 @@ def resolve_thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None
     Args:
         key: The stored thumbnail key, or ``None``.
         activity_id: The owning activity, bound into the signed URL.
+        cache_buster: A value that changes when the thumbnail does, so a cached
+            image is not reused after a regeneration.
 
     Returns:
         The servable URL, or ``None`` when there is no key or no installed
@@ -173,7 +175,7 @@ def resolve_thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None
     """
     if _thumbnail_url_resolver is None:
         return None
-    return _thumbnail_url_resolver(key, activity_id)
+    return _thumbnail_url_resolver(key, activity_id, cache_buster)
 
 
 def register_media_resolver(resolver: activities_contributors.ActivityMediaResolver) -> None:

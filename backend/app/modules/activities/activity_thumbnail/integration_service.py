@@ -5,14 +5,16 @@ import uuid
 import modules.activities.activity_thumbnail.signing as activity_thumbnail_signing
 
 
-def thumbnail_url(key: str | None, activity_id: uuid.UUID) -> str | None:
+def thumbnail_url(key: str | None, activity_id: uuid.UUID, cache_buster: str | None = None) -> str | None:
     """Resolve a stored thumbnail key to a servable capability URL.
 
     Args:
         key: The stored thumbnail key, or None.
         activity_id: ID of the activity.
+        cache_buster: A value that changes when the thumbnail does, so a cached
+            image is not reused after a regeneration.
 
     Returns:
         The URL, or None when there is no thumbnail.
     """
-    return activity_thumbnail_signing.thumbnail_url(key, activity_id)
+    return activity_thumbnail_signing.thumbnail_url(key, activity_id, cache_buster)

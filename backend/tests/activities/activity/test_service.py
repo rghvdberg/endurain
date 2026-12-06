@@ -566,20 +566,26 @@ class TestWithThumbnailUrls:
     def test_sets_the_url_from_the_key(self, mock_registry):
         from modules.activities.activity import service
 
+        updated_at = datetime(2026, 12, 6, 11, 43, 11, tzinfo=UTC)
         mock_registry.resolve_thumbnail_url.return_value = f"/activities/{_ID_7}/thumbnail?t=abc"
-        activity = SimpleNamespace(id=_ID_7, map_thumbnail_path="7.webp", map_thumbnail_url=None)
+        activity = SimpleNamespace(id=_ID_7, map_thumbnail_path="7.webp", map_thumbnail_url=None, updated_at=updated_at)
 
         result = service._with_thumbnail_urls([activity])
 
         assert result[0].map_thumbnail_url == f"/activities/{_ID_7}/thumbnail?t=abc"
-        mock_registry.resolve_thumbnail_url.assert_called_once_with("7.webp", _ID_7)
+        mock_registry.resolve_thumbnail_url.assert_called_once_with("7.webp", _ID_7, str(int(updated_at.timestamp())))
 
     @patch("modules.activities.activity.service.activities_contributor_registry")
     def test_a_masked_key_yields_no_url(self, mock_registry):
         from modules.activities.activity import service
 
         mock_registry.resolve_thumbnail_url.return_value = None
-        activity = SimpleNamespace(id=_ID_7, map_thumbnail_path=None, map_thumbnail_url="stale")
+        activity = SimpleNamespace(
+            id=_ID_7,
+            map_thumbnail_path=None,
+            map_thumbnail_url="stale",
+            updated_at=datetime(2026, 12, 6, tzinfo=UTC),
+        )
 
         assert service._with_thumbnail_urls([activity])[0].map_thumbnail_url is None
 

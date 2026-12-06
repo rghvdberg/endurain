@@ -378,8 +378,12 @@ def _with_thumbnail_urls(
         The same activities, with ``map_thumbnail_url`` set where there is a key.
     """
     for activity in activities:
+        # The update time changes when the thumbnail is regenerated, so it makes
+        # the browser request the new image instead of reusing the old one.
         activity.map_thumbnail_url = activities_contributor_registry.resolve_thumbnail_url(
-            activity.map_thumbnail_path, activity.id
+            activity.map_thumbnail_path,
+            activity.id,
+            str(int(activity.updated_at.timestamp())) if activity.updated_at else None,
         )
     return activities
 

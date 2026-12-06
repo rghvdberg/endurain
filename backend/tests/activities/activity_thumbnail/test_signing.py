@@ -96,3 +96,14 @@ class TestThumbnailKeyAndUrl:
         assert thumbnail_url(f"{ACTIVITY_ID}.webp", ACTIVITY_ID) == f"/api/v1/activities/{ACTIVITY_ID}/thumbnail?t=tok"
         assert mock_signing.blob_url.call_args.args[:2] == ("activity_thumbnails", f"{ACTIVITY_ID}.webp")
         assert mock_signing.blob_url.call_args.kwargs["local_path"] == f"/activities/{ACTIVITY_ID}/thumbnail"
+
+    @patch("modules.activities.activity_thumbnail.signing.core_signing")
+    def test_forwards_the_cache_buster(self, mock_signing):
+        from modules.activities.activity_thumbnail.signing import thumbnail_url
+
+        mock_signing.blob_url.return_value = f"/api/v1/activities/{ACTIVITY_ID}/thumbnail?t=tok&v=7"
+
+        assert thumbnail_url(f"{ACTIVITY_ID}.webp", ACTIVITY_ID, "7") == (
+            f"/api/v1/activities/{ACTIVITY_ID}/thumbnail?t=tok&v=7"
+        )
+        assert mock_signing.blob_url.call_args.kwargs["cache_buster"] == "7"

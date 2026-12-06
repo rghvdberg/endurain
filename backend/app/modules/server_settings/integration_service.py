@@ -16,6 +16,7 @@ import modules.server_settings.contracts as server_settings_contracts
 import modules.server_settings.crud as server_settings_crud
 import modules.server_settings.env_import_service as server_settings_env_import_service
 import modules.server_settings.mail_service as server_settings_mail_service
+import modules.server_settings.map_service as server_settings_map_service
 import modules.server_settings.schema as server_settings_schema
 import modules.server_settings.service as server_settings_service
 import modules.server_settings.tile_service as server_settings_tile_service
@@ -93,6 +94,16 @@ def get_tile_server_settings(db: Session) -> server_settings_contracts.TileServe
     if settings is None:
         logger.warning("Server settings are unavailable; falling back to tile defaults")
         return server_settings_contracts.TileServerSettings()
+    if settings.map_provider == server_settings_contracts.MapProvider.MAPTILER and settings.maptiler_style_id:
+        api_key = server_settings_map_service.decrypt_maptiler_api_key(settings.maptiler_api_key)
+        return server_settings_contracts.TileServerSettings(
+            tile_url=server_settings_map_service.thumbnail_tile_url(
+                settings.maptiler_style_id, settings.maptiler_thumbnail_style_id
+            ),
+            background_color=settings.map_background_color,
+            api_key=api_key,
+            api_key_query_parameter="key",
+        )
     api_key = server_settings_tile_service.decrypt_tileserver_api_key(settings.tileserver_api_key)
     return server_settings_contracts.TileServerSettings(
         tile_url=settings.tileserver_url,

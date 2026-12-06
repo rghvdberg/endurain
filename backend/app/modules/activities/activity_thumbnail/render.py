@@ -73,6 +73,7 @@ def render_activity_thumbnail(
     tile_url: str = server_settings_constants.DEFAULT_TILE_URL,
     background_color: str = DEFAULT_BG_COLOR,
     api_key: str | None = None,
+    api_key_query_parameter: str = "api_key",
     user_agent: str = DEFAULT_USER_AGENT,
     width: int = THUMBNAIL_WIDTH,
     height: int = THUMBNAIL_HEIGHT,
@@ -92,6 +93,8 @@ def render_activity_thumbnail(
         api_key: Optional tile provider API key. Stadia receives it through its
             authorization header; other providers receive it as an HTTPS query
             parameter.
+        api_key_query_parameter: Name of the query parameter the provider expects
+            the key in (``api_key`` by default, ``key`` for MapTiler).
         user_agent: ``User-Agent`` sent with tile requests; the caller supplies the
             app version.
         width: Thumbnail width in pixels.
@@ -138,7 +141,7 @@ def render_activity_thumbnail(
                 )
                 return None
             separator = "&" if "?" in normalised_url else "?"
-            normalised_url += f"{separator}api_key={api_key}"
+            normalised_url += f"{separator}{api_key_query_parameter}={api_key}"
 
         data = core_route_map.render(
             RouteMapRenderRequest(

@@ -122,12 +122,14 @@ class RestoreGlobalRecords(Protocol):
 class ThumbnailUrlResolver(Protocol):
     """Resolve an activity's stored thumbnail key to a servable URL."""
 
-    def __call__(self, key: str | None, activity_id: uuid.UUID) -> str | None:
+    def __call__(self, key: str | None, activity_id: uuid.UUID, cache_buster: str | None = None) -> str | None:
         """Return the servable URL for a thumbnail key.
 
         Args:
             key: The stored thumbnail key, or None.
             activity_id: ID of the activity.
+            cache_buster: A value that changes when the thumbnail does, so a
+                cached image is not reused after a regeneration.
 
         Returns:
             The URL, or None when there is no thumbnail.

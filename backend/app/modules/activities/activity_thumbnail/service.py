@@ -113,21 +113,22 @@ def _iter_activities_without_thumbnail(
     )
 
 
-def resolve_tile_settings(db: Session) -> tuple[str, str, str | None]:
-    """Resolve tile URL, background color, and (decrypted) API key.
+def resolve_tile_settings(db: Session) -> tuple[str, str, str | None, str]:
+    """Resolve tile URL, background color, (decrypted) API key and key parameter.
 
     Args:
         db: Database session used to read server settings.
 
     Returns:
-        A ``(tile_url, background_color, api_key)`` tuple, using built-in
-        defaults when server settings are unavailable.
+        A ``(tile_url, background_color, api_key, api_key_query_parameter)`` tuple,
+        using built-in defaults when server settings are unavailable.
     """
     settings = server_settings_integration.get_tile_server_settings(db)
     return (
         settings.tile_url or server_settings_constants.DEFAULT_TILE_URL,
         settings.background_color or activity_thumbnail_render.DEFAULT_BG_COLOR,
         settings.api_key,
+        settings.api_key_query_parameter,
     )
 
 
@@ -140,6 +141,7 @@ def generate_and_store_thumbnail(
     tile_url: str,
     background_color: str,
     api_key: str | None,
+    api_key_query_parameter: str = "api_key",
 ) -> str | None:
     """Render, persist, and record an activity thumbnail.
 
@@ -154,6 +156,7 @@ def generate_and_store_thumbnail(
         tile_url: Tile URL template.
         background_color: Map canvas background color.
         api_key: Optional tile-provider API key.
+        api_key_query_parameter: Query parameter the provider expects the key in.
 
     Returns:
         The stored storage key, or ``None`` when rendering was skipped/failed.
@@ -167,6 +170,7 @@ def generate_and_store_thumbnail(
         tile_url=tile_url,
         background_color=background_color,
         api_key=api_key,
+        api_key_query_parameter=api_key_query_parameter,
         user_agent=f"Endurain {core_config.API_VERSION} - StaticMap backend thumbnail generator",
     )
     if data is None:
@@ -225,7 +229,7 @@ def generate_thumbnail_for_activity(
             ),
         )
         return None
-    tile_url, background_color, api_key = resolve_tile_settings(db)
+    tile_url, background_color, api_key, api_key_query_parameter = resolve_tile_settings(db)
     return generate_and_store_thumbnail(
         activity_id,
         waypoints.stream_waypoints,
@@ -234,6 +238,7 @@ def generate_thumbnail_for_activity(
         tile_url=tile_url,
         background_color=background_color,
         api_key=api_key,
+        api_key_query_parameter=api_key_query_parameter,
     )
 
 
@@ -447,7 +452,7 @@ def _run_missing_thumbnail_generation(storage: platform_providers.StorageProvide
     retry_at = now + THUMBNAIL_RETRY_DELAY
     generated = 0
     candidates = 0
-    tile_settings: tuple[str, str, str | None] | None = None
+    tile_settings: tuple[str, str, str | None, str] | None = None
     for page in _iter_activities_without_thumbnail(now, db):
         candidates += len(page)
         # Resolved on the first page rather than up front: it reads server
@@ -455,7 +460,7 @@ def _run_missing_thumbnail_generation(storage: platform_providers.StorageProvide
         # usual pass where nothing is missing.
         if tile_settings is None:
             tile_settings = resolve_tile_settings(db)
-        tile_url, background_color, api_key = tile_settings
+        tile_url, background_color, api_key, api_key_query_parameter = tile_settings
 
         # Batch-load MAP-stream waypoints through the streams service (the ORM
         # stays confined to that package) as an {activity_id: waypoints} mapping.
@@ -484,6 +489,7 @@ def _run_missing_thumbnail_generation(storage: platform_providers.StorageProvide
                     tile_url=tile_url,
                     background_color=background_color,
                     api_key=api_key,
+                    api_key_query_parameter=api_key_query_parameter,
                 )
             except (
                 core_exceptions.ProcessingError,

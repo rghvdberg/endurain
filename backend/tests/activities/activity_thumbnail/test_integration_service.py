@@ -17,4 +17,13 @@ class TestThumbnailUrl:
         mock_signing.thumbnail_url.return_value = "/u"
 
         assert thumbnail_url("k", ACTIVITY_ID) == "/u"
-        mock_signing.thumbnail_url.assert_called_once_with("k", ACTIVITY_ID)
+        mock_signing.thumbnail_url.assert_called_once_with("k", ACTIVITY_ID, None)
+
+    @patch(f"{MODULE}.activity_thumbnail_signing")
+    def test_forwards_the_cache_buster(self, mock_signing):
+        from modules.activities.activity_thumbnail.integration_service import thumbnail_url
+
+        mock_signing.thumbnail_url.return_value = "/u?v=7"
+
+        assert thumbnail_url("k", ACTIVITY_ID, "7") == "/u?v=7"
+        mock_signing.thumbnail_url.assert_called_once_with("k", ACTIVITY_ID, "7")
