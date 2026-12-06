@@ -105,7 +105,14 @@ def edit_env():
         patch.object(
             server_settings_service.server_settings_crud,
             "edit_server_settings",
-            side_effect=lambda attrs, db: stored.model_copy(update=attrs.model_dump(exclude_unset=True)),
+            side_effect=lambda attrs, db, **kwargs: stored.model_copy(
+                update=attrs.model_dump(exclude_unset=True)
+                | {
+                    "maptiler_style_name": kwargs.get("maptiler_style_name"),
+                }
+                if kwargs.get("update_maptiler_style_name")
+                else attrs.model_dump(exclude_unset=True)
+            ),
         ) as write,
         patch.object(server_settings_service.server_settings_publishers, "publish_tile_settings_changed") as publish,
         patch.object(core_network, "url_rejection_reason_bounded", return_value=None) as dns,
@@ -176,6 +183,135 @@ class TestTileServerUrlIsCheckedOnWrite:
             )
 
         edit_env.write.assert_not_called()
+
+
+class TestMapTilerEdit:
+    """Saving the MapTiler provider validates the key and style before writing."""
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name", return_value="My map")
+    def test_caches_the_name_maptiler_reports(self, mock_fetch_name, edit_env):
+        server_settings_service.edit_server_settings(
+            _full_edit(
+                edit_env.stored,
+                map_provider="maptiler",
+                maptiler_style_id="my-map",
+                maptiler_api_key="plain-new",
+            ),
+            None,
+            VERIFIER,
+            MagicMock(),
+            if_match="*",
+        )
+
+        mock_fetch_name.assert_called_once_with("my-map", "plain-new")
+        assert edit_env.write.call_args.kwargs["maptiler_style_name"] == "My map"
+        assert edit_env.write.call_args.kwargs["update_maptiler_style_name"] is True
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name")
+    def test_refuses_maptiler_without_a_key(self, mock_fetch_name, edit_env):
+        with pytest.raises(core_exceptions.InvalidInputError, match="API key"):
+            server_settings_service.edit_server_settings(
+                _full_edit(
+                    edit_env.stored,
+                    map_provider="maptiler",
+                    maptiler_style_id="my-map",
+                    maptiler_api_key=None,
+                ),
+                None,
+                VERIFIER,
+                MagicMock(),
+                if_match="*",
+            )
+
+        mock_fetch_name.assert_not_called()
+        edit_env.write.assert_not_called()
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name")
+    def test_refuses_maptiler_without_a_style(self, mock_fetch_name, edit_env):
+        with pytest.raises(core_exceptions.InvalidInputError, match="style"):
+            server_settings_service.edit_server_settings(
+                _full_edit(
+                    edit_env.stored,
+                    map_provider="maptiler",
+                    maptiler_style_id=None,
+                    maptiler_api_key="plain-new",
+                ),
+                None,
+                VERIFIER,
+                MagicMock(),
+                if_match="*",
+            )
+
+        mock_fetch_name.assert_not_called()
+        edit_env.write.assert_not_called()
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name")
+    def test_a_rejected_key_or_style_keeps_the_stored_settings(self, mock_fetch_name, edit_env):
+        mock_fetch_name.side_effect = core_exceptions.InvalidInputError("rejected")
+
+        with pytest.raises(core_exceptions.InvalidInputError, match="rejected"):
+            server_settings_service.edit_server_settings(
+                _full_edit(
+                    edit_env.stored,
+                    map_provider="maptiler",
+                    maptiler_style_id="my-map",
+                    maptiler_api_key="plain-new",
+                ),
+                None,
+                VERIFIER,
+                MagicMock(),
+                if_match="*",
+            )
+
+        edit_env.write.assert_not_called()
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name")
+    def test_the_raster_provider_does_not_call_maptiler(self, mock_fetch_name, edit_env):
+        server_settings_service.edit_server_settings(
+            _full_edit(
+                edit_env.stored,
+                tileserver_url="https://other.example.com/{z}/{x}/{y}.png",
+            ),
+            None,
+            VERIFIER,
+            MagicMock(),
+            if_match="*",
+        )
+
+        mock_fetch_name.assert_not_called()
+
+    @patch.object(server_settings_service.server_settings_map_service, "fetch_style_name", return_value="My map")
+    def test_an_unchanged_selection_does_not_refetch_the_name(self, mock_fetch_name, edit_env):
+        stored = _stored(
+            map_provider="maptiler",
+            maptiler_api_key="enc-new",
+            maptiler_style_id="my-map",
+            maptiler_style_name="My map",
+        )
+        # Omit both MapTiler secrets so the request leaves the stored key in place, like the frontend.
+        attributes = server_settings_schema.ServerSettingsEdit(
+            **stored.model_dump(
+                exclude={
+                    "id",
+                    "login_photo_set",
+                    "version",
+                    "maptiler_style_name",
+                    "tileserver_api_key",
+                    "maptiler_api_key",
+                    "geocoding_api_key",
+                }
+            )
+        )
+        with patch.object(server_settings_service.server_settings_crud, "get_server_settings", return_value=stored):
+            server_settings_service.edit_server_settings(
+                attributes,
+                None,
+                VERIFIER,
+                MagicMock(),
+                if_match="*",
+            )
+
+        mock_fetch_name.assert_not_called()
 
 
 _SECURITY_CHANGES = {

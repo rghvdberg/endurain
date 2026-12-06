@@ -22,6 +22,7 @@ import modules.server_settings.constants as server_settings_constants
 import modules.server_settings.contracts as server_settings_contracts
 import modules.server_settings.crud as server_settings_crud
 import modules.server_settings.event_publishers as server_settings_publishers
+import modules.server_settings.map_service as server_settings_map_service
 import modules.server_settings.schema as server_settings_schema
 import modules.server_settings.tile_service as server_settings_tile_service
 
@@ -226,6 +227,57 @@ def _require_geocoding_key(
         raise core_exceptions.InvalidInputError("geocode.maps.co needs an API key")
 
 
+def _maptiler_api_key(
+    attributes: server_settings_schema.ServerSettingsEdit,
+    current: server_settings_schema.ServerSettingsRead,
+) -> str | None:
+    """Return the MapTiler key the request leaves in place, decrypted.
+
+    Args:
+        attributes: The request body.
+        current: The settings as stored.
+
+    Returns:
+        The submitted key when the request carries one, otherwise the stored key in plain text.
+        None when no key is set.
+    """
+    if server_settings_constants.MAPTILER_API_KEY_FIELD in attributes.model_fields_set:
+        return (attributes.maptiler_api_key or "").strip() or None
+    return server_settings_map_service.decrypt_maptiler_api_key(current.maptiler_api_key)
+
+
+def _fetch_maptiler_style_name(
+    attributes: server_settings_schema.ServerSettingsEdit,
+    current: server_settings_schema.ServerSettingsRead,
+) -> str | None:
+    """Fetch the name MapTiler reports for the submitted selection.
+
+    Resolves the key the request leaves in place and refuses a MapTiler selection without one.
+    Calls MapTiler, so callers run it without holding the settings row lock.
+
+    Args:
+        attributes: The request body.
+        current: The settings as stored.
+
+    Returns:
+        The style name MapTiler reports, or None when MapTiler is not the selected provider.
+
+    Raises:
+        InvalidInputError: If MapTiler is selected without an API key or style, or MapTiler
+            refuses the key or the style.
+        ServiceUnavailableError: If MapTiler cannot be reached.
+        TooManyRequestsError: If MapTiler rate limits the request.
+    """
+    if attributes.map_provider != server_settings_contracts.MapProvider.MAPTILER:
+        return None
+    if not attributes.maptiler_style_id:
+        raise core_exceptions.InvalidInputError("MapTiler needs a map style")
+    api_key = _maptiler_api_key(attributes, current)
+    if not api_key:
+        raise core_exceptions.InvalidInputError("MapTiler needs an API key")
+    return server_settings_map_service.fetch_style_name(attributes.maptiler_style_id, api_key)
+
+
 def _reject_unsafe_geocoding_host(attributes: server_settings_schema.ServerSettingsEdit) -> None:
     """Refuse a self-hosted geocoding host the server must not dial.
 
@@ -315,6 +367,7 @@ def edit_server_settings(
         ConflictError: If a changed field is set by an environment variable.
         PreconditionFailedError: If the settings changed since the client read them.
         ServiceUnavailableError: If the settings row does not exist.
+        TooManyRequestsError: If MapTiler rate limits the style lookup.
     """
     snapshot = get_server_settings(db)
     core_etag.require_if_match(if_match, snapshot.version, "server settings")
@@ -335,6 +388,13 @@ def edit_server_settings(
         server_settings_tile_service.reject_unsafe_tileserver(attributes.tileserver_url)
     if snapshot_changes & server_settings_constants.GEOCODING_FIELDS:
         _reject_unsafe_geocoding_host(attributes)
+    # Cache the style name MapTiler reports, so the settings page can show it without a request
+    # per read. The call runs before the row lock, like the checks above.
+    maptiler_style_name = (
+        _fetch_maptiler_style_name(attributes, snapshot)
+        if snapshot_changes & server_settings_constants.MAPTILER_REMOTE_FIELDS
+        else None
+    )
 
     current = get_server_settings(db, for_update=True)
     core_etag.require_if_match(if_match, current.version, "server settings")
@@ -358,7 +418,12 @@ def edit_server_settings(
     }
     attributes = attributes.model_copy(update=stored_secrets)
 
-    updated = server_settings_crud.edit_server_settings(attributes, db)
+    updated = server_settings_crud.edit_server_settings(
+        attributes,
+        db,
+        maptiler_style_name=maptiler_style_name,
+        update_maptiler_style_name=bool(changed_fields & server_settings_constants.MAPTILER_REMOTE_FIELDS),
+    )
     jasil_audit.stage(
         db,
         server_settings_audit_actions.SETTINGS_UPDATE,
