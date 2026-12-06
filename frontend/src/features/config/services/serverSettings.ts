@@ -20,6 +20,7 @@ export const DEFAULT_PUBLIC_SERVER_SETTINGS: PublicServerSettings = {
   num_records_per_page: 25,
   tileserver_url: DEFAULT_MAP_CONFIG.tileUrl,
   tileserver_attribution: DEFAULT_MAP_CONFIG.attribution,
+  map_provider: 'tileserver',
   allowed_redirect_uris: [],
 }
 

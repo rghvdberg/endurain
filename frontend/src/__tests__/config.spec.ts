@@ -20,6 +20,7 @@ const publicSettings: PublicServerSettings = {
   num_records_per_page: 25,
   tileserver_url: 'https://tiles.test/{z}/{x}/{y}.png',
   tileserver_attribution: '&copy; Test tiles',
+  map_provider: 'tileserver',
   allowed_redirect_uris: [],
 }
 
@@ -54,6 +55,12 @@ describe('mapServerSettingsToAppConfig', () => {
       attribution: publicSettings.tileserver_attribution,
     })
     expect(config.enabledLocales).toBe(DEFAULT_APP_CONFIG.enabledLocales)
+  })
+
+  it("uses this instance's MapTiler proxy style for the MapTiler provider", () => {
+    const config = mapServerSettingsToAppConfig({ ...publicSettings, map_provider: 'maptiler' })
+
+    expect(config.map.styleUrl).toBe('/api/v1/public/map/style.json')
   })
 })
 

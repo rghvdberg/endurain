@@ -148,7 +148,7 @@ if [ -n "$ENDURAIN_HOST" ]; then
     FRONTEND_FOLDER="$runtime_frontend"
     export FRONTEND_DIR="$FRONTEND_FOLDER"
 
-    echo "window.env = { ENDURAIN_HOST: \"$ENDURAIN_HOST\" };" > "$FRONTEND_FOLDER/env.js"
+    printf "window.env = { ENDURAIN_HOST: \"%s\" };\n" "$ENDURAIN_HOST" > "$FRONTEND_FOLDER/env.js"
     echo_info_log "Runtime env.js written with ENDURAIN_HOST=$ENDURAIN_HOST"
 
     # Pin the SPA's fallback Content-Security-Policy connect-src to the exact
@@ -181,19 +181,18 @@ if [ -n "$ENDURAIN_HOST" ]; then
             # Preserve the external origins from the build-time default
             # (vite.config.ts) — currently the GitHub release-update check.
             EXTERNAL_CONNECT="https://api.github.com"
+            CONNECT_SRC="connect-src 'self' $API_ORIGIN $WS_ORIGIN $EXTERNAL_CONNECT"
             # connect-src is the LAST CSP directive (see vite.config.ts), so match
-            # through to the closing '"' of the meta content attribute. Matching to
-            # the next ';' would corrupt the policy: the built HTML encodes quotes
-            # as &#39; whose trailing ';' terminates the match early.
+            # through to the closing '"' of the meta content attribute.
             tmp_file=$(mktemp) || exit 1
-            if ! sed "s#connect-src [^\"]*#connect-src 'self' $API_ORIGIN $WS_ORIGIN $EXTERNAL_CONNECT#g" "$INDEX_HTML" > "$tmp_file"; then
+            if ! sed "s#connect-src [^\"]*#$CONNECT_SRC#g" "$INDEX_HTML" > "$tmp_file"; then
                 echo_error_log "Failed to update CSP connect-src in index.html"
                 rm -f "$tmp_file"
                 exit 1
             fi
             cat "$tmp_file" > "$INDEX_HTML" || { echo_error_log "Failed to write updated index.html"; rm -f "$tmp_file"; exit 1; }
             rm -f "$tmp_file"
-            echo_info_log "Hardened CSP connect-src to 'self' $API_ORIGIN $WS_ORIGIN $EXTERNAL_CONNECT"
+            echo_info_log "Hardened CSP connect-src in index.html"
         else
             echo_error_log "ENDURAIN_HOST is not a clean http(s) origin; left CSP connect-src as 'self'."
         fi

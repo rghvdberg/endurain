@@ -11,6 +11,10 @@ import { setMapProvider } from '@/composables/useMapProvider'
 
 import type { LeafletMapProviderConfig } from './leafletMapProvider'
 
+export interface RegisterMapConfig extends LeafletMapProviderConfig {
+  styleUrl?: string
+}
+
 const renderProvidersReady = ref(false)
 
 /**
@@ -29,17 +33,24 @@ export function useRenderProvidersReady(): Ref<boolean> {
  * Loads and registers the default map and chart providers. Safe to call once
  * during bootstrap; resolves after both providers are installed.
  *
- * @param mapConfig - Public tile-server configuration for Leaflet.
+ * @param mapConfig - Map provider configuration.
  * @returns A promise that resolves once both providers are installed.
  */
-export async function registerRenderProviders(
-  mapConfig: LeafletMapProviderConfig = {},
-): Promise<void> {
-  const [{ createLeafletMapProvider }, { createChartJsChartProvider }] = await Promise.all([
-    import('./leafletMapProvider'),
-    import('./chartJsChartProvider'),
-  ])
-  setMapProvider(createLeafletMapProvider(mapConfig))
+export async function registerRenderProviders(mapConfig: RegisterMapConfig = {}): Promise<void> {
+  const { createChartJsChartProvider } = await import('./chartJsChartProvider')
   setChartProvider(createChartJsChartProvider())
+
+  if (mapConfig.styleUrl) {
+    const { createMapLibreMapProvider } = await import('./maplibreMapProvider')
+    setMapProvider(
+      createMapLibreMapProvider({
+        styleUrl: mapConfig.styleUrl,
+        attribution: mapConfig.attribution,
+      }),
+    )
+  } else {
+    const { createLeafletMapProvider } = await import('./leafletMapProvider')
+    setMapProvider(createLeafletMapProvider(mapConfig))
+  }
   renderProvidersReady.value = true
 }

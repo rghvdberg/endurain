@@ -3,6 +3,7 @@ import { computed, readonly, ref } from 'vue'
 import type { AppConfig, FeatureFlags } from '@/features/config/types'
 
 import { queryClient } from '@/plugins/vueQuery'
+import { registerRenderProviders } from '@/providers'
 import { HttpError } from '@/services/http'
 import { queryKeys } from '@/services/queryKeys'
 import { DEFAULT_APP_CONFIG, mapServerSettingsToAppConfig } from '@/features/config/services/config'
@@ -50,6 +51,33 @@ export async function loadAppConfig(): Promise<void> {
     configError.value = true
     useTelemetry().captureError(error, { scope: 'loadAppConfig', configError: true })
   }
+}
+
+/**
+ * Registers the map and chart render providers from the current config.
+ *
+ * The map provider (MapLibre for a vector style, Leaflet for raster tiles) is
+ * picked from the public settings, so it has to run once at boot and again
+ * whenever those settings change.
+ */
+export async function applyRenderProviders(): Promise<void> {
+  await registerRenderProviders({
+    tileUrl: config.value.map.tileUrl,
+    attribution: config.value.map.attribution,
+    styleUrl: config.value.map.styleUrl,
+  })
+}
+
+/**
+ * Reloads the public server settings and applies them to the render providers.
+ *
+ * The server settings page calls this after saving map settings: the next map
+ * that mounts then uses the provider and tiles the administrator just chose,
+ * instead of the ones loaded when the app booted.
+ */
+export async function refreshRenderProviders(): Promise<void> {
+  await loadAppConfig()
+  await applyRenderProviders()
 }
 
 /**

@@ -8,11 +8,10 @@ import App from './App.vue'
 import router from './router'
 import i18n, { getInitialLocale, loadLocaleMessages, setI18nLocale } from './i18n'
 import { initTheme } from './composables/useTheme'
-import { loadAppConfig, useAppConfig } from './features/config/composables/useAppConfig'
+import { applyRenderProviders, loadAppConfig } from './features/config/composables/useAppConfig'
 import { useTelemetry } from './composables/useTelemetry'
 import { useToasts } from './composables/useToasts'
 import { VueQueryPlugin, vueQueryOptions } from './plugins/vueQuery'
-import { registerRenderProviders } from './providers'
 import { onSessionEndedElsewhere } from './lib/sessionChannel'
 import { onMfaEnrolmentRequired } from './services/mfaEnrolment'
 import { onSessionExpired } from './services/sessionExpiry'
@@ -33,11 +32,7 @@ async function bootstrap(): Promise<void> {
 
   // Register the concrete map/chart renderers in the background so their heavy
   // libraries load as separate chunks without delaying first paint.
-  const { config } = useAppConfig()
-  void registerRenderProviders({
-    tileUrl: config.value.map.tileUrl,
-    attribution: config.value.map.attribution,
-  }).catch((error: unknown) => {
+  void applyRenderProviders().catch((error: unknown) => {
     useTelemetry().captureError(error, { scope: 'registerRenderProviders' })
   })
 

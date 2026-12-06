@@ -29,10 +29,12 @@ export interface BrandingConfig {
  *
  * @property tileUrl - URL template used to fetch map tiles.
  * @property attribution - Attribution shown with map tiles.
+ * @property styleUrl - Optional MapLibre style URL for vector maps.
  */
 export interface MapConfig {
   tileUrl: string
   attribution: string
+  styleUrl?: string
 }
 
 /**
@@ -72,6 +74,7 @@ export interface AppConfig {
  * @property num_records_per_page - Page size the server enforces for paginated lists.
  * @property tileserver_url - URL template used by frontend maps to request tiles.
  * @property tileserver_attribution - Attribution shown on frontend maps.
+ * @property map_provider - Which map provider the instance renders (`tileserver` or `maptiler`).
  * @property allowed_redirect_uris - Exact addresses SSO redirects may target.
  */
 export type PublicServerSettings = Pick<
@@ -89,5 +92,6 @@ export type PublicServerSettings = Pick<
   | 'num_records_per_page'
   | 'tileserver_url'
   | 'tileserver_attribution'
+  | 'map_provider'
   | 'allowed_redirect_uris'
 >

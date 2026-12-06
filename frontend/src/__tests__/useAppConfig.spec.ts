@@ -3,13 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublicServerSettings } from '@/features/config/types'
 
 import { queryClient } from '@/plugins/vueQuery'
+import { registerRenderProviders } from '@/providers'
 import { HttpError } from '@/services/http'
 import { queryKeys } from '@/services/queryKeys'
 import {
   DEFAULT_PUBLIC_SERVER_SETTINGS,
   fetchPublicServerSettings,
 } from '@/features/config/services/serverSettings'
-import { loadAppConfig, useAppConfig } from '@/features/config/composables/useAppConfig'
+import {
+  loadAppConfig,
+  refreshRenderProviders,
+  useAppConfig,
+} from '@/features/config/composables/useAppConfig'
+
+vi.mock('@/providers', () => ({ registerRenderProviders: vi.fn<() => Promise<void>>() }))
 
 vi.mock('@/features/config/services/serverSettings', async (importActual) => {
   const actual = await importActual<typeof import('@/features/config/services/serverSettings')>()
@@ -103,5 +110,41 @@ describe('loadAppConfig settings cache', () => {
 
     expect(queryClient.getQueryData(queryKeys.public.serverSettings())).toBeUndefined()
     expect(useAppConfig().config.value).toBe(before)
+  })
+})
+
+describe('refreshRenderProviders', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    queryClient.clear()
+  })
+
+  it('reloads the public settings and registers the providers from them', async () => {
+    vi.mocked(fetchPublicServerSettings).mockResolvedValueOnce({
+      ...DEFAULT_PUBLIC_SERVER_SETTINGS,
+      map_provider: 'maptiler',
+    })
+
+    await refreshRenderProviders()
+
+    expect(registerRenderProviders).toHaveBeenCalledWith(
+      expect.objectContaining({ styleUrl: '/api/v1/public/map/style.json' }),
+    )
+  })
+
+  it('keeps the raster tile URL for the tile-server provider', async () => {
+    const settings: PublicServerSettings = {
+      ...DEFAULT_PUBLIC_SERVER_SETTINGS,
+      tileserver_url: 'https://tiles.test/{z}/{x}/{y}.png',
+    }
+    vi.mocked(fetchPublicServerSettings).mockResolvedValueOnce(settings)
+
+    await refreshRenderProviders()
+
+    expect(registerRenderProviders).toHaveBeenCalledWith({
+      tileUrl: settings.tileserver_url,
+      attribution: settings.tileserver_attribution,
+      styleUrl: undefined,
+    })
   })
 })
