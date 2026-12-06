@@ -32,6 +32,7 @@ _DEPENDENCY_ALIASES = {
 _WHOLE_LIST_ROUTES = frozenset(
     {
         "auth/identity_providers/router.py::list_idp_templates",
+        "server_settings/map_public_router.py::list_maptiler_styles",
         "server_settings/public_router.py::list_tile_maps_templates",
     }
 )

@@ -53,6 +53,7 @@ import modules.health.health_weight.router as health_weight_router
 import modules.jobs.router as jobs_router
 import modules.notifications.router as notifications_router
 import modules.server_settings.logs_router as server_settings_logs_router
+import modules.server_settings.map_public_router as server_settings_map_public_router
 import modules.server_settings.public_router as server_settings_public_router
 import modules.server_settings.router as server_settings_router
 import modules.strava.router as strava_router
@@ -131,6 +132,10 @@ OPENAPI_TAGS = [
     {"name": "public_activity_workout_steps", "description": "Workout steps of a publicly shared activity."},
     {"name": "public_onboarding", "description": "First-run setup of a new server."},
     {"name": "public_server_settings", "description": "Server settings visible without signing in."},
+    {
+        "name": "public_map",
+        "description": "MapTiler styles and their assets, proxied so the API key stays on the server.",
+    },
     {"name": "server_settings", "description": "Administration of server settings and logs."},
     {"name": "sessions", "description": "Administration of user sessions."},
     {"name": "sign_up_tokens", "description": "Sign-up by email verification."},
@@ -545,6 +550,11 @@ router.include_router(
     server_settings_public_router.router,
     prefix=core_config.ROOT_PATH + "/public/server-settings",
     tags=["public_server_settings"],
+)
+router.include_router(
+    server_settings_map_public_router.router,
+    prefix=core_config.ROOT_PATH + "/public/map",
+    tags=["public_map"],
 )
 router.include_router(
     core_router.router,

@@ -32,6 +32,22 @@ class TestParseIfMatch:
         assert core_etag.parse_if_match('W/"7"') == set()
 
 
+class TestMatchesIfNoneMatchTag:
+    def test_matches_the_tag_the_client_holds(self):
+        assert core_etag.matches_if_none_match_tag('"abc123"', "abc123") is True
+
+    def test_weak_comparison_accepts_a_weak_prefix(self):
+        assert core_etag.matches_if_none_match_tag('W/"abc123"', "abc123") is True
+
+    def test_matches_any_tag_in_a_list_and_the_wildcard(self):
+        assert core_etag.matches_if_none_match_tag('"other", "abc123"', "abc123") is True
+        assert core_etag.matches_if_none_match_tag("*", "abc123") is True
+
+    def test_a_stale_or_missing_tag_does_not_match(self):
+        assert core_etag.matches_if_none_match_tag('"stale"', "abc123") is False
+        assert core_etag.matches_if_none_match_tag(None, "abc123") is False
+
+
 class TestRequireIfMatch:
     def test_matching_version_passes(self):
         core_etag.require_if_match('"7"', 7, "activity")

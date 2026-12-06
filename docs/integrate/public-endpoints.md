@@ -4,7 +4,7 @@ Most of the API needs a signed-in user. A few endpoints answer without any crede
 
 Two path prefixes tell the routes that need no credential apart. The routes that obtain, renew or end a session (`/auth/login`, `/auth/mfa/verify`, `/auth/password-change`, `/auth/sessions/{session_id}/tokens`, `/auth/refresh` and `/auth/logout`) live under `/auth`. Every other route a visitor can call without signing in lives under `/public`. The exceptions are the version and health probes (`/about`, `/health`) and the signed media URLs (`/activities/{activity_id}/thumbnail`, `/activities/{activity_id}/media/{media_id}/file`, `/users/{user_id}/photo`, where `{user_id}` is a UUID), which an image tag follows without a header.
 
-Public endpoints send no `Authorization` or `X-Client-Type` header. They are rate limited per client network, an IPv4 address or an IPv6 /64 (see [Errors, concurrency and rate limits](errors-and-limits.md#rate-limits)), so set `TRUSTED_PROXIES` correctly behind a proxy. Reads use the default limit, the shared streams 30 per minute.
+Public endpoints send no `Authorization` or `X-Client-Type` header. They are rate limited per client network, an IPv4 address or an IPv6 /64 (see [Errors, concurrency and rate limits](errors-and-limits.md#rate-limits)), so set `TRUSTED_PROXIES` correctly behind a proxy. Reads use the default limit, the shared streams 30 per minute, and map assets through `/public/map/proxy` 600 per minute.
 
 ## Shared activities
 
@@ -71,12 +71,15 @@ You do not build these URLs. The API puts a ready-to-use URL in the field of the
 | --------------- | ------- |
 | `GET /about` | API name, version and licence. Does not touch the database |
 | `GET /health` | `{"status", "state", "audit"}`: `status` is `ok`, or `degraded` when the shared state backend does not answer (`state` is `unavailable`) or the audit trail is unhealthy (`audit` is `degraded`), still with `200`. `503` with `Retry-After` when the database does not answer. See [Monitoring](../getting-started/monitoring.md) |
-| `GET /public/server-settings` | The public subset of the server settings: units, currency, records per page, whether sign-up, SSO and local login are on, whether a new sign-up must verify its email address (`signup_require_email_verification`), the SSO auto-redirect flag, the public sharing flags, the tile server URL, attribution and background colour, the minimum password lengths (so the sign-up form can validate), whether a login photo is set and the allowed SSO redirect addresses. The sign-up approval switch, geocoding, session and retention settings, API keys and every other secret are not included |
+| `GET /public/server-settings` | The public subset of the server settings: units, currency, records per page, whether sign-up, SSO and local login are on, whether a new sign-up must verify its email address (`signup_require_email_verification`), the SSO auto-redirect flag, the public sharing flags, the map provider, tile server URL, attribution and background colour, the minimum password lengths (so the sign-up form can validate), whether a login photo is set and the allowed SSO redirect addresses. The sign-up approval switch, geocoding, session and retention settings, API keys and every other secret are not included |
 | `GET /public/server-settings/tile-maps-templates` | The map tile presets an administrator can pick |
+| `GET /public/map/styles` | The built-in MapTiler vector styles an administrator can pick |
+| `GET /public/map/style.json` | The configured MapTiler style, with its asset URLs rewritten through `/public/map/proxy`. The MapTiler key is added on the server and never appears in the document; `503` when MapTiler is not configured, `400` when it rejects the stored key or style, `429` when it rate limits the request |
+| `GET /public/map/proxy/{path}` | One MapTiler style asset (vector tile, sprite, font or resource) fetched with the server-side key. Restricted to MapTiler's style-asset paths and rate limited per IP at 600 per minute, because a map load fetches many assets; `503` when MapTiler refuses the server's key, `429` when it rate limits the request |
 | `GET /public/idp/{slug}/icon` | The image uploaded for an identity provider, or `404` if it has none. Supports `ETag` and `If-None-Match` |
 | `GET /public/server-settings/login-photo` | The login page photo, or `404` if none is set. Supports `ETag` and `If-None-Match`, so a client that has the photo gets `304` |
 
-The server settings are public by design: the login page needs them before anyone signs in. That includes the tile URL, so do not put a secret in it. See [Map tile server](../getting-started/advanced-setup.md#map-tile-server).
+The server settings are public by design: the login page needs them before anyone signs in. That includes the tile URL, so do not put a secret in it. See [Map provider](../getting-started/advanced-setup.md#map-provider).
 
 ## Sign-in and account flows
 

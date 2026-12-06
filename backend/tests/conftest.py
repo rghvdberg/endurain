@@ -42,6 +42,7 @@ DEFAULT_ROUTER_MODULES = [
 ]
 
 PUBLIC_ROUTER_MODULES = [
+    "modules.server_settings.map_public_router",
     "modules.server_settings.public_router",
 ]
 
@@ -239,6 +240,8 @@ def _include_router_if_exists(app: FastAPI, dotted: str):
                 app.include_router(router, prefix="/users")
             elif dotted == "modules.server_settings.public_router":
                 app.include_router(router, prefix="/server_settings/public")
+            elif dotted == "modules.server_settings.map_public_router":
+                app.include_router(router, prefix="/public/map")
             else:
                 app.include_router(router)
 

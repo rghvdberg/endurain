@@ -94,6 +94,12 @@ PUBLIC_READ: str = DEFAULT
 #: separately.
 EXPENSIVE_PUBLIC_READ: str = "30/minute"
 
+#: Map tiles, sprites and fonts fetched through the MapTiler proxy. Keyed by client IP like the other
+#: public reads, but one map load fetches many small assets and panning keeps fetching, so it takes a
+#: higher cap than PUBLIC_READ; it still bounds how much of the server's MapTiler quota one address can
+#: spend.
+MAP_ASSET: str = "600/minute"
+
 #: Polling a background job: the web app reads ``GET /jobs/{job_id}`` every 1 to 3 seconds, so one running job
 #: costs 20 to 60 requests a minute and several at once would exhaust DEFAULT.
 JOB_POLL: str = "300/minute"

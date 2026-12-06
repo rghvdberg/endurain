@@ -85,10 +85,27 @@ def matches_if_none_match(header: str | None, version: int) -> bool:
     Returns:
         True when the client's cached copy is current.
     """
+    return matches_if_none_match_tag(header, str(version))
+
+
+def matches_if_none_match_tag(header: str | None, tag: str) -> bool:
+    """Return whether an ``If-None-Match`` header names the given entity tag.
+
+    Weak comparison applies (RFC 9110 §13.1.2), so a ``W/`` prefix, which proxies add, still
+    matches, as does ``*``. Use this when the validator is not a row version, for example a hash of
+    the settings a response was built from.
+
+    Args:
+        header: The request's ``If-None-Match`` value, if any.
+        tag: The unquoted validator of the current representation.
+
+    Returns:
+        True when the client's cached copy is current.
+    """
     if header is None:
         return False
     tags = {candidate.strip().removeprefix("W/").strip('"') for candidate in header.split(",")}
-    return WILDCARD in tags or str(version) in tags
+    return WILDCARD in tags or tag in tags
 
 
 def require_if_match(header: str, current_version: int | None, resource: str) -> None:

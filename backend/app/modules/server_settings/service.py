@@ -246,6 +246,28 @@ def _maptiler_api_key(
     return server_settings_map_service.decrypt_maptiler_api_key(current.maptiler_api_key)
 
 
+def get_maptiler_proxy_config(db: Session) -> tuple[str | None, str | None]:
+    """Return the MapTiler style id and decrypted API key for the public map routes.
+
+    The read transaction ends before returning, so the MapTiler fetch the caller makes next does
+    not pin a pooled connection.
+
+    Args:
+        db: Database session.
+
+    Returns:
+        The configured style id and the decrypted key. The style id is None when MapTiler is not
+        the provider or no style is set; the key is None when none is stored.
+    """
+    settings = get_server_settings(db)
+    if settings.map_provider != server_settings_contracts.MapProvider.MAPTILER:
+        db.rollback()
+        return None, None
+    api_key = server_settings_map_service.decrypt_maptiler_api_key(settings.maptiler_api_key)
+    db.rollback()
+    return settings.maptiler_style_id, api_key
+
+
 def _fetch_maptiler_style_name(
     attributes: server_settings_schema.ServerSettingsEdit,
     current: server_settings_schema.ServerSettingsRead,

@@ -85,6 +85,7 @@ import modules.health.health_weight.router as health_weight_router
 import modules.jobs.router as jobs_router
 import modules.notifications.router as notifications_router
 import modules.server_settings.logs_router as server_settings_logs_router
+import modules.server_settings.map_public_router as server_settings_map_public_router
 import modules.server_settings.public_router as server_settings_public_router
 import modules.server_settings.router as server_settings_router
 import modules.strava.router as strava_router
@@ -387,6 +388,21 @@ _TIERED_ENDPOINTS = [
         server_settings_public_router.list_tile_maps_templates, core_rate_limit.PUBLIC_READ, id="public-tile-templates"
     ),
     pytest.param(server_settings_public_router.read_login_photo, core_rate_limit.PUBLIC_READ, id="public-login-photo"),
+    pytest.param(
+        server_settings_map_public_router.list_maptiler_styles,
+        core_rate_limit.PUBLIC_READ,
+        id="public-maptiler-styles",
+    ),
+    pytest.param(
+        server_settings_map_public_router.read_public_map_style,
+        core_rate_limit.EXPENSIVE_PUBLIC_READ,
+        id="public-maptiler-style",
+    ),
+    pytest.param(
+        server_settings_map_public_router.proxy_maptiler_asset,
+        core_rate_limit.MAP_ASSET,
+        id="public-maptiler-asset",
+    ),
     pytest.param(idp_public_router.read_identity_provider_icon, core_rate_limit.PUBLIC_READ, id="public-idp-icon"),
 ]
 
