@@ -3343,6 +3343,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/map/proxy/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proxy Maptiler Asset
+         * @description Fetch a MapTiler style asset (tile, sprite, font or resource) with the server's key.
+         *
+         *     Protection Mechanisms:
+         *     - Rate limiting: the PUBLIC_READ per-IP limit applies.
+         *     - The path is restricted to the style-asset prefixes MapTiler serves, so the route cannot proxy
+         *       unrelated MapTiler products with the stored key.
+         *     - The outbound request goes through the SSRF-safe transport, and the caller's query string is
+         *       forwarded without its ``key`` parameter.
+         *
+         *     The response is the upstream body with its media type. A path that is not a
+         *     MapTiler style asset is a 404, and an instance not using MapTiler is a 503.
+         */
+        get: operations["proxy_maptiler_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/map/style.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Public Map Style
+         * @description Serve the configured MapTiler style with its URLs pointing at this proxy (unauthenticated).
+         *
+         *     Protection Mechanisms:
+         *     - Rate limiting: the EXPENSIVE_PUBLIC_READ per-IP limit applies, because each request fetches
+         *       the style from MapTiler.
+         *     - The MapTiler key is added server-side and never appears in the response.
+         *
+         *     The response is the style document MapLibre renders. It fails with 503 when
+         *     MapTiler is not configured or unreachable, and with 400 when MapTiler rejects
+         *     the stored key or style. It must be revalidated: the ETag changes with the
+         *     style and key, so a saved style shows on the next map while a client that
+         *     holds it gets a 304 without a MapTiler request.
+         */
+        get: operations["read_public_map_style"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/map/styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Maptiler Styles
+         * @description List the built-in MapTiler styles an administrator can select (unauthenticated).
+         *
+         *     Protection Mechanisms:
+         *     - Rate limiting: the PUBLIC_READ per-IP limit applies.
+         *
+         *     The list is fixed in the code, so it costs no MapTiler request and needs no key.
+         *     The response lists the built-in MapTiler vector styles in catalogue order.
+         */
+        get: operations["list_maptiler_styles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/onboarding": {
         parameters: {
             query?: never;
@@ -10576,6 +10663,16 @@ export interface components {
             username: string | null;
         };
         /**
+         * MapProvider
+         * @description Where the browser and the thumbnail renderer get their maps from.
+         *
+         *     Attributes:
+         *         TILESERVER: A raster tile URL template configured by the administrator.
+         *         MAPTILER: MapTiler vector styles, proxied through the server.
+         * @enum {string}
+         */
+        MapProvider: "tileserver" | "maptiler";
+        /**
          * MapStreamRead
          * @description The GPS map stream (`map`).
          */
@@ -10623,6 +10720,32 @@ export interface components {
             time?: string | number | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * MaptilerStyleTemplate
+         * @description A built-in MapTiler vector style offered in the maps settings.
+         *
+         *     Attributes:
+         *         style_id: MapTiler style id (for example ``streets-v2``).
+         *         name: Human-readable name of the style.
+         *         map_background_color: Background colour the style shows while tiles load.
+         */
+        MaptilerStyleTemplate: {
+            /**
+             * Map Background Color
+             * @description Hex colour shown while the style's tiles load
+             */
+            map_background_color: string;
+            /**
+             * Name
+             * @description Human-readable name of the style
+             */
+            name: string;
+            /**
+             * Style Id
+             * @description MapTiler style id
+             */
+            style_id: string;
         };
         /**
          * MediaType
@@ -11753,6 +11876,28 @@ export interface components {
              * @description Background color for the map (hex format)
              */
             map_background_color: string;
+            /** @description Map provider (tileserver, maptiler) */
+            map_provider: components["schemas"]["MapProvider"];
+            /**
+             * Maptiler Api Key Set
+             * @description Is a MapTiler API key stored (true - yes, false - no)
+             */
+            maptiler_api_key_set: boolean;
+            /**
+             * Maptiler Style Id
+             * @description MapTiler style id or style.json URL (null - MapTiler disabled)
+             */
+            maptiler_style_id: string | null;
+            /**
+             * Maptiler Style Name
+             * @description Name MapTiler reports for the configured style (read-only)
+             */
+            maptiler_style_name?: string | null;
+            /**
+             * Maptiler Thumbnail Style Id
+             * @description Built-in MapTiler style for thumbnails (null - automatic)
+             */
+            maptiler_thumbnail_style_id: string | null;
             /**
              * Num Records Per Page
              * @description Number of records per page in lists
@@ -11926,6 +12071,23 @@ export interface components {
              * @description Background color for the map (hex format)
              */
             map_background_color: string;
+            /** @description Map provider (tileserver, maptiler) */
+            map_provider: components["schemas"]["MapProvider"];
+            /**
+             * Maptiler Api Key
+             * @description API key for MapTiler (write-only); omit to keep, null or empty to remove
+             */
+            maptiler_api_key?: string | null;
+            /**
+             * Maptiler Style Id
+             * @description MapTiler style id or style.json URL (null - MapTiler disabled)
+             */
+            maptiler_style_id: string | null;
+            /**
+             * Maptiler Thumbnail Style Id
+             * @description Built-in MapTiler style for thumbnails (null - automatic)
+             */
+            maptiler_thumbnail_style_id: string | null;
             /**
              * Num Records Per Page
              * @description Number of records per page in lists
@@ -12081,6 +12243,8 @@ export interface components {
              * @description Background color for the map (hex format)
              */
             map_background_color: string;
+            /** @description Map provider (tileserver, maptiler) */
+            map_provider: components["schemas"]["MapProvider"];
             /**
              * Num Records Per Page
              * @description Number of records per page in lists
@@ -32693,6 +32857,198 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The rate limit was reached. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    /** @description The number of requests the limit that was reached allows in its window. */
+                    "X-RateLimit-Limit"?: number;
+                    /** @description The requests left in the window: always 0 on a 429. */
+                    "X-RateLimit-Remaining"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable for a moment. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    proxy_maptiler_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A MapTiler style asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The resource does not exist, or is concealed from the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The rate limit was reached. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    /** @description The number of requests the limit that was reached allows in its window. */
+                    "X-RateLimit-Limit"?: number;
+                    /** @description The requests left in the window: always 0 on a 429. */
+                    "X-RateLimit-Remaining"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable for a moment. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_public_map_style: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The MapTiler style. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The rate limit was reached. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    /** @description The number of requests the limit that was reached allows in its window. */
+                    "X-RateLimit-Limit"?: number;
+                    /** @description The requests left in the window: always 0 on a 429. */
+                    "X-RateLimit-Remaining"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A dependency is unavailable for a moment. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before the request can succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_maptiler_styles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaptilerStyleTemplate"][];
                 };
             };
             /** @description The rate limit was reached. */
