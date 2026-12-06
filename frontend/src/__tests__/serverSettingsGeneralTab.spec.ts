@@ -53,6 +53,11 @@ function makeSettings(overrides: Partial<ServerSettings> = {}): ServerSettings {
     tileserverAttribution: '© OpenStreetMap',
     tileserverApiKeySet: false,
     tileserverRegenerateThumbnailsOnChange: false,
+    mapProvider: 'tileserver',
+    maptilerStyleId: null,
+    maptilerStyleName: null,
+    maptilerThumbnailStyleId: null,
+    maptilerApiKeySet: false,
     mapBackgroundColor: '#dddddd',
     passwordLengthRegularUsers: 15,
     passwordLengthAdminUsers: 15,
@@ -87,7 +92,7 @@ function mountGeneralTab(settings: ServerSettings = makeSettings()) {
   let form: ReturnType<typeof useServerSettingsForm> | undefined
   const Host = defineComponent({
     setup() {
-      form = useServerSettingsForm({ settings, templates: [] })
+      form = useServerSettingsForm({ settings, templates: [], maptilerStyles: [] })
       provideServerSettingsForm(form)
       return () => h(GeneralTab)
     },

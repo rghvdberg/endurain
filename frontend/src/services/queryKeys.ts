@@ -410,6 +410,8 @@ export const queryKeys = {
     detail: () => ['server-settings', 'detail'] as const,
     /** The static catalogue of selectable tile-server presets. */
     tileTemplates: () => ['server-settings', 'tile-templates'] as const,
+    /** The static catalogue of built-in MapTiler styles. */
+    maptilerStyles: () => ['server-settings', 'maptiler-styles'] as const,
     /** The editable mail server settings. */
     mail: () => ['server-settings', 'mail'] as const,
     /** Broad prefix of every accumulated server-log tail. */

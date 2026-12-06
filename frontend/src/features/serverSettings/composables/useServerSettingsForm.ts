@@ -3,6 +3,7 @@ import { computed, inject, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type {
+  MaptilerStyleTemplate,
   ServerSettings,
   ServerSettingsFormValues,
   TileMapsTemplate,
@@ -12,7 +13,9 @@ import type { IdpStepUpResume } from '@/features/security/composables/useIdpStep
 import type { Validator } from '@/utils/validators'
 
 import { useForm } from '@/composables/useForm'
+import { useTelemetry } from '@/composables/useTelemetry'
 import { useToasts } from '@/composables/useToasts'
+import { refreshRenderProviders } from '@/features/config/composables/useAppConfig'
 import {
   isStepUpFailed,
   isStepUpLocked,
@@ -24,6 +27,7 @@ import { useUpdateServerSettingsMutation } from '@/features/serverSettings/compo
 import { FIELD_TABS, type SettingsTab } from '@/features/serverSettings/settingsTabs'
 import { applyServerFieldErrors } from '@/services/fieldErrors'
 import { isStaleWrite } from '@/services/ifMatch'
+import { problemDetail } from '@/services/problems'
 
 /** Sentinel id for the "custom" (manually edited) tile server. */
 export const CUSTOM_TEMPLATE = 'custom'
@@ -42,10 +46,11 @@ const REFRESH_DAYS_RANGE = { min: 1, max: 365 } as const
 const API_KEY_DAYS_RANGE = { min: 1, max: 3650 } as const
 const RETENTION_DAYS_RANGE = { min: 0, max: 3650 } as const
 /** The write-only API key fields; a draft kept across the identity-provider sign-in never holds them. */
-const SECRET_FIELDS = ['tileserverApiKey', 'geocodingApiKey'] as const
+const SECRET_FIELDS = ['tileserverApiKey', 'maptilerApiKey', 'geocodingApiKey'] as const
 /** The fields whose server refusal shows beside them; the form shows an error under each. */
 const FIELD_ERROR_KEYS = [
   'tileserverUrl',
+  'maptilerStyleId',
   'geocodingRateLimit',
   'readNotificationRetentionDays',
   'sessionIdleTimeoutHours',
@@ -56,6 +61,8 @@ const FIELD_ERROR_KEYS = [
 ] as const
 /** Placeholders every valid tile URL template must contain. */
 const TILE_PLACEHOLDERS = ['{z}', '{x}', '{y}'] as const
+/** The fields the public app config bakes into the registered map provider. */
+const PUBLIC_MAP_FIELDS = ['mapProvider', 'tileserverUrl', 'tileserverAttribution'] as const
 
 /**
  * Projects the loaded settings onto the form-editable subset. `id` and
@@ -85,6 +92,10 @@ function toFormValues(settings: ServerSettings): ServerSettingsFormValues {
     tileserverApiKey: '',
     removeTileserverApiKey: false,
     tileserverRegenerateThumbnailsOnChange: settings.tileserverRegenerateThumbnailsOnChange,
+    mapProvider: settings.mapProvider,
+    maptilerStyleId: settings.maptilerStyleId ?? '',
+    maptilerThumbnailStyleId: settings.maptilerThumbnailStyleId ?? '',
+    maptilerApiKey: '',
     mapBackgroundColor: settings.mapBackgroundColor,
     passwordLengthRegularUsers: settings.passwordLengthRegularUsers,
     passwordLengthAdminUsers: settings.passwordLengthAdminUsers,
@@ -178,6 +189,7 @@ function tileUrlValidator(requiredMessage: string, placeholderMessage: string): 
 export function useServerSettingsForm(props: {
   settings: ServerSettings
   templates: TileMapsTemplate[]
+  maptilerStyles: MaptilerStyleTemplate[]
 }) {
   const { t } = useI18n()
   const toasts = useToasts()
@@ -254,6 +266,20 @@ export function useServerSettingsForm(props: {
   }
 
   /**
+   * Whether the edits change a value the registered map provider was built from.
+   *
+   * The provider is chosen once from the public settings, so a changed provider,
+   * tile URL or attribution needs it registered again. Style and key changes are
+   * read per request and need no re-registration.
+   *
+   * @param formValues - The form values.
+   * @returns True when the provider, tile URL or attribution differs from the loaded settings.
+   */
+  function changesPublicMapConfig(formValues: ServerSettingsFormValues): boolean {
+    return PUBLIC_MAP_FIELDS.some((field) => formValues[field] !== initialValues[field])
+  }
+
+  /**
    * Saves the form, asking for the administrator's step-up first when a security-relevant setting changed.
    *
    * @param formValues - The validated form values.
@@ -291,6 +317,7 @@ export function useServerSettingsForm(props: {
     const {
       tileserverApiKey,
       removeTileserverApiKey,
+      maptilerApiKey,
       geocodingApiKey,
       removeGeocodingApiKey,
       geocodingHost,
@@ -305,12 +332,15 @@ export function useServerSettingsForm(props: {
     } = formValues
     // undefined keeps the stored key, null removes it, a string replaces it.
     const apiKey = removeTileserverApiKey ? null : tileserverApiKey.trim() || undefined
+    const maptilerKey = maptilerApiKey.trim() || undefined
     const geocodingKey = removeGeocodingApiKey ? null : geocodingApiKey.trim() || undefined
     try {
       await updateMutation.mutateAsync({
         settings: {
           ...props.settings,
           ...editable,
+          maptilerStyleId: editable.maptilerStyleId.trim() || null,
+          maptilerThumbnailStyleId: editable.maptilerThumbnailStyleId.trim() || null,
           geocodingHost: geocodingHost.trim() || null,
           geocodingRateLimit: Number(geocodingRateLimit.trim()),
           sessionIdleTimeoutHours: Number(sessionIdleTimeoutHours.trim()),
@@ -320,12 +350,19 @@ export function useServerSettingsForm(props: {
           apiKeyMaxLifetimeDays: Number(apiKeyMaxLifetimeDays.trim()),
           readNotificationRetentionDays: Number(readNotificationRetentionDays.trim()),
           tileserverApiKey: apiKey,
+          maptilerApiKey: maptilerKey,
           geocodingApiKey: geocodingKey,
         },
         stepUp,
       })
       isStepUpOpen.value = false
       toasts.success(t('settings.server.saveSuccess'))
+      if (changesPublicMapConfig(formValues)) {
+        // Re-register the map provider now. A failure leaves the old provider, which is not a save failure.
+        await refreshRenderProviders().catch((error: unknown) => {
+          useTelemetry().captureError(error, { scope: 'refreshRenderProviders' })
+        })
+      }
     } catch (error) {
       if (handleIdpChallenge(error)) {
         return
@@ -346,7 +383,9 @@ export function useServerSettingsForm(props: {
       }
       // 412 is a refusal to overwrite: another admin saved since this form was loaded.
       toasts.error(
-        isStaleWrite(error) ? t('settings.server.staleError') : t('settings.server.saveError'),
+        isStaleWrite(error)
+          ? t('settings.server.staleError')
+          : (problemDetail(error) ?? t('settings.server.saveError')),
       )
     }
   }
@@ -418,10 +457,25 @@ export function useServerSettingsForm(props: {
   const form = useForm<ServerSettingsFormValues>({
     initialValues,
     validators: {
-      tileserverUrl: tileUrlValidator(
-        t('settings.server.maps.urlRequired'),
-        t('settings.server.maps.urlInvalid'),
-      ),
+      tileserverUrl: (value: string): string | null =>
+        form.values.mapProvider === 'maptiler'
+          ? null
+          : tileUrlValidator(
+              t('settings.server.maps.urlRequired'),
+              t('settings.server.maps.urlInvalid'),
+            )(value),
+      maptilerStyleId: (value: string): string | null =>
+        form.values.mapProvider !== 'maptiler' || value.trim() !== ''
+          ? null
+          : t('settings.server.maps.maptilerStyleRequired'),
+      maptilerApiKey: (value: string): string | null => {
+        if (form.values.mapProvider !== 'maptiler') {
+          return null
+        }
+        return value.trim() !== '' || props.settings.maptilerApiKeySet
+          ? null
+          : t('settings.server.maps.maptilerApiKeyRequired')
+      },
       geocodingRateLimit: rateLimitValidator(t('settings.server.geocoding.rateLimitInvalid')),
       sessionIdleTimeoutHours: integerRangeValidator(
         IDLE_HOURS_RANGE,
@@ -496,8 +550,20 @@ export function useServerSettingsForm(props: {
     values.mapBackgroundColor = template.mapBackgroundColor
   }
 
-  /** The tabs holding at least one edited field. */
-  const dirtyTabs = computed(() => {
+  /**
+   * Selects a built-in MapTiler style and applies its background colour.
+   *
+   * @param styleId - The MapTiler style id.
+   */
+  function selectMaptilerStyle(styleId: string): void {
+    values.maptilerStyleId = styleId
+    const style = props.maptilerStyles.find((entry) => entry.styleId === styleId)
+    if (style) {
+      values.mapBackgroundColor = style.mapBackgroundColor
+    }
+  }
+
+  /** The tabs holding at least one edited field. */ const dirtyTabs = computed(() => {
     const tabs = new Set<SettingsTab>()
     for (const key of Object.keys(FIELD_TABS) as (keyof ServerSettingsFormValues)[]) {
       if (values[key] !== initialValues[key]) {
@@ -517,6 +583,7 @@ export function useServerSettingsForm(props: {
     ...form,
     settings: computed(() => props.settings),
     templates: computed(() => props.templates),
+    maptilerStyles: computed(() => props.maptilerStyles),
     envVar,
     envHint,
     envNames,
@@ -526,6 +593,7 @@ export function useServerSettingsForm(props: {
     selectedTemplateData,
     isCustomTemplate,
     selectTemplate,
+    selectMaptilerStyle,
     dirtyTabs,
     discard,
     isStepUpOpen,

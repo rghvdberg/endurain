@@ -15,6 +15,7 @@ import {
   provideSettingsStepUpResume,
 } from '@/features/serverSettings/composables/useMailStepUpResume'
 import {
+  useMaptilerStylesQuery,
   useServerSettingsQuery,
   useTileMapsTemplatesQuery,
 } from '@/features/serverSettings/composables/useServerSettings'
@@ -39,12 +40,19 @@ onMounted(() => {
 
 const settingsQuery = useServerSettingsQuery()
 const templatesQuery = useTileMapsTemplatesQuery()
+const maptilerStylesQuery = useMaptilerStylesQuery()
 
 // Wait for both the settings and the (static) presets so the maps section can
 // match the saved URL to a preset on first render instead of flashing "custom".
-const isLoading = computed(() => settingsQuery.isPending.value || templatesQuery.isPending.value)
+const isLoading = computed(
+  () =>
+    settingsQuery.isPending.value ||
+    templatesQuery.isPending.value ||
+    maptilerStylesQuery.isPending.value,
+)
 const settings = computed(() => settingsQuery.data.value ?? null)
 const templates = computed(() => templatesQuery.data.value ?? [])
+const maptilerStyles = computed(() => maptilerStylesQuery.data.value ?? [])
 </script>
 
 <template>
@@ -78,7 +86,12 @@ const templates = computed(() => templatesQuery.data.value ?? [])
 
     <template v-else-if="settings">
       <!-- Keyed on the version: a refetch that changes it rebuilds the form, so its If-Match is the one it shows. -->
-      <ServerSettingsForm :key="settings.version" :settings="settings" :templates="templates" />
+      <ServerSettingsForm
+        :key="settings.version"
+        :settings="settings"
+        :templates="templates"
+        :maptiler-styles="maptilerStyles"
+      />
     </template>
   </div>
 </template>

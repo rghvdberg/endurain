@@ -4,11 +4,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/i18n'
 import { HttpError } from '@/services/http'
+import { refreshRenderProviders } from '@/features/config/composables/useAppConfig'
 import { mapServerSettings } from '@/features/serverSettings/services/serverSettings'
 import type { ServerSettingsDto } from '@/features/serverSettings/types'
 import { useServerSettingsForm } from '@/features/serverSettings/composables/useServerSettingsForm'
 
-vi.mock('@/composables/useToasts', () => ({ useToasts: () => ({}) }))
+const toastError = vi.fn<(message: string) => void>()
+const toastSuccess = vi.fn<(message: string) => void>()
+vi.mock('@/composables/useToasts', () => ({
+  useToasts: () => ({ success: toastSuccess, error: toastError }),
+}))
 vi.mock('@/features/security/composables/useIdpStepUp', () => ({
   isStepUpFailed: vi.fn<() => boolean>(),
   isStepUpLocked: vi.fn<() => boolean>(),
@@ -17,6 +22,10 @@ vi.mock('@/features/security/composables/useIdpStepUp', () => ({
 vi.mock('@/features/serverSettings/composables/useMailStepUpResume', () => ({
   useSettingsStepUpResume: () => undefined,
 }))
+vi.mock('@/features/config/composables/useAppConfig', async (importActual) => {
+  const actual = await importActual<typeof import('@/features/config/composables/useAppConfig')>()
+  return { ...actual, refreshRenderProviders: vi.fn<() => Promise<void>>() }
+})
 const mutateAsync = vi.fn<() => Promise<void>>()
 vi.mock('@/features/serverSettings/composables/useServerSettings', () => ({
   useUpdateServerSettingsMutation: () => ({
@@ -50,6 +59,11 @@ function makeSettings(overrides: Partial<ServerSettingsDto>) {
     tileserver_attribution: '© Test',
     tileserver_api_key_set: false,
     tileserver_regenerate_thumbnails_on_change: false,
+    map_provider: 'tileserver',
+    maptiler_api_key_set: false,
+    maptiler_style_id: null,
+    maptiler_style_name: null,
+    maptiler_thumbnail_style_id: null,
     map_background_color: '#dddddd',
     password_length_regular_users: 8,
     password_length_admin_users: 12,
@@ -84,7 +98,11 @@ function mountForm(overrides: Partial<ServerSettingsDto>) {
   let form!: ReturnType<typeof useServerSettingsForm>
   const Host = defineComponent({
     setup() {
-      form = useServerSettingsForm({ settings: makeSettings(overrides), templates: [] })
+      form = useServerSettingsForm({
+        settings: makeSettings(overrides),
+        templates: [],
+        maptilerStyles: [],
+      })
       return () => h('div')
     },
   })
@@ -182,5 +200,66 @@ describe('a 422 from the server', () => {
     await form.handleSubmit()
 
     expect(form.errors.value.geocodingRateLimit).toBe(i18n.global.t('app.fieldError.tooLarge'))
+  })
+})
+
+describe('a 400 from the server', () => {
+  it('shows the reason the backend gives instead of the generic message', async () => {
+    mutateAsync.mockReset()
+    mutateAsync.mockRejectedValue(
+      new HttpError(
+        400,
+        'Bad Request',
+        'MapTiler rejected the API key or the style',
+        'urn:endurain:error:invalid-input',
+      ),
+    )
+    toastError.mockClear()
+    const form = mountForm({})
+
+    form.setFieldValue('geocodingRateLimit', '2')
+    await form.handleSubmit()
+
+    expect(toastError).toHaveBeenCalledWith('MapTiler rejected the API key or the style')
+  })
+})
+
+describe('re-registering the map provider after a save', () => {
+  it('re-registers when the map provider changes', async () => {
+    vi.mocked(refreshRenderProviders).mockClear()
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue(undefined)
+    const form = mountForm({})
+
+    form.setFieldValue('mapProvider', 'maptiler')
+    form.setFieldValue('maptilerApiKey', 'key')
+    form.setFieldValue('maptilerStyleId', 'streets-v2')
+    await form.handleSubmit()
+
+    expect(refreshRenderProviders).toHaveBeenCalledOnce()
+  })
+
+  it('re-registers when the tile URL changes', async () => {
+    vi.mocked(refreshRenderProviders).mockClear()
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue(undefined)
+    const form = mountForm({})
+
+    form.setFieldValue('tileserverUrl', 'https://other.test/{z}/{x}/{y}.png')
+    await form.handleSubmit()
+
+    expect(refreshRenderProviders).toHaveBeenCalledOnce()
+  })
+
+  it('does not re-register when no map-rendering field changes', async () => {
+    vi.mocked(refreshRenderProviders).mockClear()
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue(undefined)
+    const form = mountForm({})
+
+    form.setFieldValue('geocodingRateLimit', '2')
+    await form.handleSubmit()
+
+    expect(refreshRenderProviders).not.toHaveBeenCalled()
   })
 })

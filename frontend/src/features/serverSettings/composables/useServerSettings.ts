@@ -9,6 +9,7 @@ import type {
   LogPage,
   MailSettings,
   MailSettingsUpdate,
+  MaptilerStyleTemplate,
   ServerSettings,
   ServerSettingsUpdate,
 } from '@/features/serverSettings/types'
@@ -21,6 +22,7 @@ import {
   downloadLogs,
   fetchLogs,
   fetchMailSettings,
+  fetchMaptilerStyles,
   fetchServerSettings,
   fetchTileMapsTemplates,
   sendTestEmail,
@@ -58,6 +60,23 @@ export function useTileMapsTemplatesQuery() {
   return useQuery({
     queryKey: queryKeys.serverSettings.tileTemplates(),
     queryFn: ({ signal }) => fetchTileMapsTemplates(signal),
+    enabled: isAuthenticated,
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+}
+
+/**
+ * The static catalogue of built-in MapTiler styles. Cached indefinitely
+ * (`staleTime: Infinity`) since the list is build-time constant on the backend.
+ *
+ * @returns The TanStack Query result for the built-in MapTiler styles.
+ */
+export function useMaptilerStylesQuery() {
+  const { isAuthenticated } = storeToRefs(useAuthStore())
+
+  return useQuery<MaptilerStyleTemplate[]>({
+    queryKey: queryKeys.serverSettings.maptilerStyles(),
+    queryFn: ({ signal }) => fetchMaptilerStyles(signal),
     enabled: isAuthenticated,
     staleTime: Number.POSITIVE_INFINITY,
   })

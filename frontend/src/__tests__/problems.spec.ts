@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { HttpError } from '@/services/http'
-import { isProblem, retryWaitMessage } from '@/services/problems'
+import { isProblem, problemDetail, retryWaitMessage } from '@/services/problems'
 
 const t = (key: string, params: { seconds: number }) => `${key}:${params.seconds}`
 
@@ -31,6 +31,30 @@ describe('isProblem', () => {
   it('is false for a non-HttpError', () => {
     expect(isProblem(new Error('x'), 'conflict')).toBe(false)
     expect(isProblem(undefined, 'conflict')).toBe(false)
+  })
+})
+
+describe('problemDetail', () => {
+  it('returns the reason a 400 gives', () => {
+    const error = new HttpError(
+      400,
+      'Bad Request',
+      'MapTiler rejected the API key or the style',
+      'urn:endurain:error:invalid-input',
+    )
+
+    expect(problemDetail(error)).toBe('MapTiler rejected the API key or the style')
+  })
+
+  it('keeps the generic text for other statuses', () => {
+    expect(problemDetail(new HttpError(500, 'Internal Server Error', 'boom'))).toBeNull()
+    expect(problemDetail(new HttpError(422, 'Unprocessable Content', 'invalid'))).toBeNull()
+  })
+
+  it('is null without a usable detail or for a non-HttpError', () => {
+    expect(problemDetail(problem(400, 'invalid-input'))).toBeNull()
+    expect(problemDetail(new HttpError(400, 'Bad Request', '   '))).toBeNull()
+    expect(problemDetail(new Error('x'))).toBeNull()
   })
 })
 

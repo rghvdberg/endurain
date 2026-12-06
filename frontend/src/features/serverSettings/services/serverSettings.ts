@@ -7,6 +7,8 @@ import type {
   MailSettingsDto,
   MailSettingsEditDto,
   MailSettingsUpdate,
+  MaptilerStyleTemplate,
+  MaptilerStyleTemplateDto,
   ServerSettings,
   ServerSettingsDto,
   ServerSettingsEditDto,
@@ -49,6 +51,11 @@ export function mapServerSettings(dto: ServerSettingsDto): ServerSettings {
     tileserverAttribution: dto.tileserver_attribution,
     tileserverApiKeySet: dto.tileserver_api_key_set,
     tileserverRegenerateThumbnailsOnChange: dto.tileserver_regenerate_thumbnails_on_change,
+    mapProvider: dto.map_provider,
+    maptilerStyleId: dto.maptiler_style_id ?? null,
+    maptilerStyleName: dto.maptiler_style_name ?? null,
+    maptilerThumbnailStyleId: dto.maptiler_thumbnail_style_id ?? null,
+    maptilerApiKeySet: dto.maptiler_api_key_set,
     mapBackgroundColor: dto.map_background_color,
     passwordLengthRegularUsers: dto.password_length_regular_users,
     passwordLengthAdminUsers: dto.password_length_admin_users,
@@ -95,6 +102,20 @@ export function mapTileMapsTemplate(dto: TileMapsTemplateDto): TileMapsTemplate 
 }
 
 /**
+ * Maps a raw `MaptilerStyleTemplate` payload to the clean {@link MaptilerStyleTemplate}.
+ *
+ * @param dto - Raw built-in style payload from the backend.
+ * @returns The normalized style model.
+ */
+export function mapMaptilerStyleTemplate(dto: MaptilerStyleTemplateDto): MaptilerStyleTemplate {
+  return {
+    styleId: dto.style_id,
+    name: dto.name,
+    mapBackgroundColor: dto.map_background_color,
+  }
+}
+
+/**
  * Rebuilds the full editable wire payload from a {@link ServerSettings}. Every
  * editable column is sent because the edit endpoint forbids extra fields and
  * replaces the whole record, so unedited fields must round-trip untouched. The
@@ -127,6 +148,9 @@ export function toServerSettingsWire(
     tileserver_url: settings.tileserverUrl,
     tileserver_attribution: settings.tileserverAttribution,
     tileserver_regenerate_thumbnails_on_change: settings.tileserverRegenerateThumbnailsOnChange,
+    map_provider: settings.mapProvider,
+    maptiler_style_id: settings.maptilerStyleId,
+    maptiler_thumbnail_style_id: settings.maptilerThumbnailStyleId,
     map_background_color: settings.mapBackgroundColor,
     password_length_regular_users: settings.passwordLengthRegularUsers,
     password_length_admin_users: settings.passwordLengthAdminUsers,
@@ -146,6 +170,9 @@ export function toServerSettingsWire(
     // Omitted keeps the stored key; the backend never returns it, so it cannot round-trip.
     ...(settings.tileserverApiKey !== undefined && {
       tileserver_api_key: settings.tileserverApiKey,
+    }),
+    ...(settings.maptilerApiKey !== undefined && {
+      maptiler_api_key: settings.maptilerApiKey,
     }),
     ...(settings.geocodingApiKey !== undefined && {
       geocoding_api_key: settings.geocodingApiKey,
@@ -181,6 +208,18 @@ export async function fetchTileMapsTemplates(signal?: AbortSignal): Promise<Tile
     },
   )
   return (dtos ?? []).map(mapTileMapsTemplate)
+}
+
+/**
+ * Fetches the built-in MapTiler styles an administrator can select (public endpoint).
+ *
+ * @param signal - Optional abort signal for cancellation.
+ * @returns The built-in MapTiler styles, mapped to the clean model.
+ * @throws {HttpError} When the request fails.
+ */
+export async function fetchMaptilerStyles(signal?: AbortSignal): Promise<MaptilerStyleTemplate[]> {
+  const dtos = await apiFetch<MaptilerStyleTemplateDto[] | null>('/public/map/styles', { signal })
+  return (dtos ?? []).map(mapMaptilerStyleTemplate)
 }
 
 /**

@@ -33,6 +33,12 @@ export interface LogFilters {
 /** Raw tile-map template payload (snake_case wire shape). */
 export type TileMapsTemplateDto = Schemas['TileMapsTemplate']
 
+/** Raw built-in MapTiler style payload (snake_case wire shape). */
+export type MaptilerStyleTemplateDto = Schemas['MaptilerStyleTemplate']
+
+/** Which family of map the instance renders, mirrored from the backend enum (`tileserver` | `maptiler`). */
+export type MapProvider = Schemas['MapProvider']
+
 /** Measurement system, mirrored from the backend enum (`metric` | `imperial`). */
 export type Units = Schemas['Units']
 
@@ -72,6 +78,11 @@ export type GeocodingService = Schemas['GeocodingService']
  * @property tileserverAttribution - Attribution string shown on the map.
  * @property tileserverApiKeySet - Whether a tile-server API key is stored (the key itself is never returned).
  * @property tileserverRegenerateThumbnailsOnChange - Whether to regenerate thumbnails when map settings change.
+ * @property mapProvider - Which provider renders the map (`tileserver` or `maptiler`).
+ * @property maptilerStyleId - MapTiler style id (built-in or a custom map), or null.
+ * @property maptilerStyleName - Name MapTiler reports for the selected style, or null.
+ * @property maptilerThumbnailStyleId - Built-in MapTiler style the thumbnails render with, or null for automatic.
+ * @property maptilerApiKeySet - Whether a MapTiler API key is stored (the key itself is never returned).
  * @property mapBackgroundColor - Map background colour (`#RRGGBB`).
  * @property passwordLengthRegularUsers - Minimum password length for regular users.
  * @property passwordLengthAdminUsers - Minimum password length for admin users.
@@ -113,6 +124,11 @@ export interface ServerSettings {
   tileserverAttribution: string
   tileserverApiKeySet: boolean
   tileserverRegenerateThumbnailsOnChange: boolean
+  mapProvider: MapProvider
+  maptilerStyleId: string | null
+  maptilerStyleName: string | null
+  maptilerThumbnailStyleId: string | null
+  maptilerApiKeySet: boolean
   mapBackgroundColor: string
   passwordLengthRegularUsers: number
   passwordLengthAdminUsers: number
@@ -159,13 +175,27 @@ export interface TileMapsTemplate {
 }
 
 /**
+ * A built-in MapTiler vector style offered in the maps section.
+ *
+ * @property styleId - MapTiler style id (for example `streets-v2`).
+ * @property name - Human-readable name.
+ * @property mapBackgroundColor - Background colour shown while the style's tiles load.
+ */
+export interface MaptilerStyleTemplate {
+  styleId: string
+  name: string
+  mapBackgroundColor: string
+}
+
+/**
  * The form-editable subset of {@link ServerSettings}. Excludes `id` (constant),
  * `version` and `loginPhotoSet` (managed by the separate upload/delete actions), both of
  * which round-trip from the freshest server state at save time. The API keys
- * are write-only: `tileserverApiKey` / `geocodingApiKey` hold a newly typed key
- * (empty keeps the stored one) and `removeTileserverApiKey` /
- * `removeGeocodingApiKey` ask for the stored key to be removed. The geocoding host,
- * rate limit and the session policy and retention numbers are strings because the text inputs bind
+ * are write-only: `tileserverApiKey` / `maptilerApiKey` / `geocodingApiKey` hold a
+ * newly typed key (empty keeps the stored one) and `removeTileserverApiKey` /
+ * `removeGeocodingApiKey` ask for the stored key to be removed. An active MapTiler
+ * provider needs its key, so removing it is done by switching the provider.
+ * The geocoding host, rate limit and the session policy and retention numbers are strings because the text inputs bind
  * strings; they are converted on save.
  */
 export type ServerSettingsFormValues = Omit<
@@ -174,6 +204,8 @@ export type ServerSettingsFormValues = Omit<
   | 'version'
   | 'loginPhotoSet'
   | 'tileserverApiKeySet'
+  | 'maptilerApiKeySet'
+  | 'maptilerStyleName'
   | 'geocodingApiKeySet'
   | 'envManaged'
   | 'stepUpFields'
@@ -189,6 +221,9 @@ export type ServerSettingsFormValues = Omit<
 > & {
   tileserverApiKey: string
   removeTileserverApiKey: boolean
+  maptilerStyleId: string
+  maptilerThumbnailStyleId: string
+  maptilerApiKey: string
   geocodingHost: string
   geocodingRateLimit: string
   geocodingApiKey: string
@@ -207,9 +242,16 @@ export type ServerSettingsFormValues = Omit<
  */
 export type ServerSettingsUpdate = Omit<
   ServerSettings,
-  'tileserverApiKeySet' | 'geocodingApiKeySet' | 'envManaged' | 'stepUpFields' | 'logsViewerEnabled'
+  | 'tileserverApiKeySet'
+  | 'maptilerApiKeySet'
+  | 'maptilerStyleName'
+  | 'geocodingApiKeySet'
+  | 'envManaged'
+  | 'stepUpFields'
+  | 'logsViewerEnabled'
 > & {
   tileserverApiKey?: string | null
+  maptilerApiKey?: string | null
   geocodingApiKey?: string | null
 }
 

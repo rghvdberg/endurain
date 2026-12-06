@@ -20,6 +20,23 @@ export function isProblem(error: unknown, ...codes: string[]): error is HttpErro
 }
 
 /**
+ * The backend's explanation of a refused request, when it gave one.
+ *
+ * Only a `400` carries a message meant for the caller: it says why the submitted values were
+ * refused (for example which provider rejected a key). Other statuses keep the caller's own
+ * generic text, so a server failure never surfaces internal details in the UI.
+ *
+ * @param error - The error a request rejected with.
+ * @returns The detail text, or null when there is none to show.
+ */
+export function problemDetail(error: unknown): string | null {
+  if (!(error instanceof HttpError) || error.status !== 400) {
+    return null
+  }
+  return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : null
+}
+
+/**
  * Builds the "try again in N seconds" text for a throttled (429) or unavailable (503) response
  * that told the client how long to wait.
  *

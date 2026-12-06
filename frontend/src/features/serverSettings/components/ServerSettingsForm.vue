@@ -3,7 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 
-import type { ServerSettings, TileMapsTemplate } from '@/features/serverSettings/types'
+import type {
+  MaptilerStyleTemplate,
+  ServerSettings,
+  TileMapsTemplate,
+} from '@/features/serverSettings/types'
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import SectionTabsBar from '@/components/SectionTabsBar.vue'
@@ -38,6 +42,8 @@ const props = defineProps<{
   settings: ServerSettings
   /** Available tile-server presets for the maps tab. */
   templates: TileMapsTemplate[]
+  /** Built-in MapTiler styles offered when MapTiler is the provider. */
+  maptilerStyles: MaptilerStyleTemplate[]
 }>()
 
 /**

@@ -250,11 +250,24 @@ It is possible to personalize the login image in the login page. To do that, map
  - Up to 5 MB. The settings page accepts PNG; the API also accepts JPEG and WebP
 
 
-## Map tile server
+## Map provider
 
-Administrators choose the map tiles in the server settings page, under the maps section: a preset, or a custom tile URL with its attribution. A custom URL must use `https://` (`http://` is accepted only for `localhost` and `127.0.0.1`) and contain the `{z}`, `{x}` and `{y}` placeholders.
+Administrators choose how maps render in the server settings page, under the maps section. Two providers are available:
 
-Two parts of Endurain request tiles, and they treat the URL and the API key differently:
+- **Tile server (raster)** — a preset, or a custom tile URL with its attribution. A custom URL must use `https://` (`http://` is accepted only for `localhost` and `127.0.0.1`) and contain the `{z}`, `{x}` and `{y}` placeholders.
+- **MapTiler (vector)** — a [MapTiler](https://www.maptiler.com/) API key plus a style. Choose a built-in style or paste the id or `style.json` URL of a custom map from the MapTiler dashboard. Endurain fetches the style from MapTiler with the stored key and checks it when you save.
+
+### MapTiler
+
+For the MapTiler provider the API key is stored encrypted and never sent to the browser. Instead, the browser fetches the style, vector tiles, sprites and fonts from a proxy on this Endurain instance, which adds the key server-side. That is why no MapTiler origin is needed in `CSP_ADDITIONAL_CONNECT_SRC` or in a reverse proxy's CSP.
+
+Activity thumbnails are raster images, so they always use a built-in MapTiler style: the selected style when it is built-in, otherwise Streets v2. Choose **Thumbnail style** to override this with another built-in style.
+
+MapTiler has no API to list the custom maps in an account, so enter a custom map's id or style URL by hand. Built-in styles are offered in a dropdown. The key needs the scopes MapTiler assigns to a standard web key; a key that refuses style or tile requests makes saving fail with the provider's message.
+
+### Tile server
+
+For the raster provider, two parts of Endurain request tiles and they treat the URL and the API key differently:
 
 - **Maps in the browser** use the tile URL as it is saved. The URL is part of the public server settings, which can be read without signing in, and the browser sends it to the tile provider. Anything written in the URL, including a key, is therefore visible to anyone who can reach the server.
 - **Map thumbnails** are rendered by the backend. It uses the tile URL and, if set, the **Tile server API key** field. The key is stored encrypted and is never sent to the browser, not even to the settings page: the field stays empty after saving, and leaving it empty keeps the stored key.

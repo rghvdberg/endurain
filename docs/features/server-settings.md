@@ -80,7 +80,7 @@ Public links and whether they show the owner. See [Sharing, privacy and follower
 
 ### Maps
 
-The tile server used for maps in the browser and for map thumbnails, its attribution and the map background colour. Read [Map tile server](../getting-started/advanced-setup.md#map-tile-server) before using a provider that needs an API key, because the URL is public and the key field is write-only.
+The map provider: either a raster tile server with its attribution and API key, or MapTiler with an API key and a built-in or custom style. MapTiler thumbnails use a built-in style, and the map background colour is shared by both providers. Read [Map provider](../getting-started/advanced-setup.md#map-provider) before using a provider that needs an API key, because the tile URL and provider are public and the key fields are write-only.
 
 Changing a tile setting can regenerate every activity thumbnail, and an option next to the tile settings controls whether it does. Regeneration runs in the background and can take a while on a large library. See [Background work and failure handling](../getting-started/background-work-by-module.md#activity-thumbnails).
 
